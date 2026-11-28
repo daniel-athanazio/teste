@@ -24,6 +24,42 @@
              background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.85)); }
   .legenda .rede { display: table; font-weight: bold; font-size: 1.8vw; padding: .3vw 1vw; border-radius: 99px; margin-bottom: .8vw; }
   .rede.instagram { background: #c13584; } .rede.facebook { background: #1877f2; }
+  /* previsão do tempo */
+  .clima { position: absolute; top: 0; left: 0; right: 0; bottom: 0; color: #fff; font-family: Arial, Helvetica, sans-serif; padding: 3.5vw 5vw; box-sizing: border-box; }
+  .g-sol { background: #2b7de9; background: -webkit-linear-gradient(top, #1f6fd6, #6bb8f7); background: linear-gradient(to bottom, #1f6fd6, #6bb8f7); }
+  .g-solnuvem { background: #3b82c4; background: -webkit-linear-gradient(top, #2f6ea8, #86b6e0); background: linear-gradient(to bottom, #2f6ea8, #86b6e0); }
+  .g-nuvem { background: #5b6b80; background: -webkit-linear-gradient(top, #4b5a6e, #93a3b8); background: linear-gradient(to bottom, #4b5a6e, #93a3b8); }
+  .g-chuva { background: #34495e; background: -webkit-linear-gradient(top, #26384a, #5d7690); background: linear-gradient(to bottom, #26384a, #5d7690); }
+  .g-raio { background: #2c2f48; background: -webkit-linear-gradient(top, #1c1e33, #4a4e75); background: linear-gradient(to bottom, #1c1e33, #4a4e75); }
+  .g-neve { background: #8fa9c4; background: -webkit-linear-gradient(top, #7d97b3, #cfdceb); background: linear-gradient(to bottom, #7d97b3, #cfdceb); }
+  .cl-topo { font-size: 2.2vw; opacity: .9; overflow: hidden; }
+  .cl-topo .cl-hora { float: right; font-weight: bold; }
+  .cl-agora { margin-top: 2vw; white-space: nowrap; }
+  .cl-agora > div { display: inline-block; vertical-align: middle; white-space: normal; }
+  .cl-agora svg { width: 17vw; height: 17vw; margin-right: 3vw; }
+  .cl-cidade { font-size: 3.4vw; font-weight: bold; }
+  .cl-temp { font-size: 11vw; font-weight: bold; line-height: 1; }
+  .cl-desc { font-size: 3vw; }
+  .cl-det { font-size: 1.9vw; opacity: .9; margin-top: .8vw; }
+  .cl-dias { position: absolute; left: 5vw; right: 5vw; bottom: 3.5vw; white-space: nowrap; font-size: 0; }
+  .cl-dia { display: inline-block; width: 23.5%; margin-right: 2%; background: rgba(255,255,255,.16); border-radius: 1.2vw; padding: 1.2vw 0; text-align: center; font-size: 2vw; white-space: normal; }
+  .cl-dia:last-child { margin-right: 0; }
+  .cl-dia svg { width: 5.5vw; height: 5.5vw; display: block; margin: .4vw auto; }
+  .cl-dia b { font-size: 2.6vw; }
+  .cl-dia .min { opacity: .75; }
+  .cl-dia .ch { font-size: 1.6vw; opacity: .9; }
+  /* notícias */
+  .nt { position: absolute; top: 0; left: 0; right: 0; bottom: 0; color: #fff; font-family: Arial, Helvetica, sans-serif; overflow: hidden;
+        background: #0f1f3d; background: -webkit-linear-gradient(top, #13284f, #0a1428); background: linear-gradient(to bottom, #13284f, #0a1428); }
+  .nt img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+  .nt-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 75%;
+             background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,.92)); background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.92)); }
+  .nt-box { position: absolute; left: 5vw; right: 5vw; bottom: 4vw; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .nt.sem-img .nt-box { top: 50%; bottom: auto; -webkit-transform: translateY(-50%); transform: translateY(-50%); }
+  .nt-tag { display: inline-block; background: #e11d48; font-weight: bold; font-size: 1.8vw; padding: .4vw 1.2vw; border-radius: .5vw; letter-spacing: .1vw; text-shadow: none; }
+  .nt-fonte { font-size: 1.9vw; margin-left: 1.2vw; opacity: .9; }
+  .nt-tit { font-size: 4.4vw; font-weight: bold; line-height: 1.15; margin-top: 1.4vw; }
+  .nt-res { font-size: 2.3vw; line-height: 1.35; margin-top: 1.2vw; opacity: .92; }
   #dica { position: absolute; bottom: 2vw; left: 0; width: 100%; text-align: center; color: #666;
           font: 1.6vw Arial, sans-serif; display: none; }
 </style>
@@ -44,6 +80,7 @@
 
   var playlist = [], idx = -1, timer = null, layers = [document.getElementById('a'), document.getElementById('b')], cur = 0;
   var vazio = document.getElementById('vazio');
+  var info = null, desdeInfo = 0, vezClima = true, idxNoticia = -1;
 
   function get(url, ok, fail) {
     var x = new XMLHttpRequest();
@@ -67,7 +104,9 @@
       var nova = d.itens || [];
       var mudou = !sameList(nova, playlist);
       playlist = nova;
-      if (primeira || (mudou && (timer === null || !playlist.length))) proximo();
+      var tinhaInfo = temInfo();
+      info = d.info || null;
+      if (primeira || (mudou && (timer === null || !playlist.length)) || (timer === null && !tinhaInfo && temInfo())) proximo();
     }, function () { if (primeira) setTimeout(function () { carregar(true); }, 5000); });
   }
 
@@ -83,15 +122,14 @@
 
   function proximo() {
     clearTimeout(timer); timer = null;
-    if (!playlist.length) {
+    var inf = temInfo();
+    if (!playlist.length && !inf) {
       limpar(layers[0]); limpar(layers[1]);
       layers[0].className = layers[1].className = 'layer';
       mostrarVazio(true);
       return;
     }
     mostrarVazio(false);
-    idx = (idx + 1) % playlist.length;
-    var item = playlist[idx];
     var next = 1 - cur, el = layers[next], leg = null;
     limpar(el);
 
@@ -102,6 +140,19 @@
       setTimeout(function () { if (antigo !== layers[cur]) limpar(antigo); }, 900);
       cur = next;
     };
+
+    // tela informativa (tempo / notícia) a cada N anúncios, ou sempre se não houver anúncios
+    if (inf && (!playlist.length || (info.aCada > 0 && desdeInfo >= info.aCada))) {
+      desdeInfo = 0;
+      el.innerHTML = telaInfo();
+      var im = el.getElementsByTagName('img')[0];
+      if (im) im.onerror = function () { this.parentNode.className += ' sem-img'; this.parentNode.removeChild(this); };
+      trocar(); agendar(info.duracao || 12);
+      return;
+    }
+    desdeInfo++;
+    idx = (idx + 1) % playlist.length;
+    var item = playlist[idx];
 
     if (item.legenda || item.origem) {
       var leg = document.createElement('div'); leg.className = 'legenda';
@@ -141,7 +192,7 @@
       v.onplaying = function () {
         if (iniciou) return; iniciou = true; trocar();
         if (item.duracao > 0) agendar(item.duracao);
-        else if (playlist.length === 1) { v.loop = true; clearTimeout(timer); }
+        else if (playlist.length === 1 && !temInfo()) { v.loop = true; clearTimeout(timer); }
         else if (v.duration && isFinite(v.duration)) agendar(v.duration + 3); // segurança caso 'ended' não dispare
         else clearTimeout(timer);
       };
@@ -162,6 +213,84 @@
       el.appendChild(img);
       if (leg) el.appendChild(leg);
     }
+  }
+
+  function temInfo() { return !!(info && (info.clima || (info.noticias && info.noticias.length))); }
+
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+
+  // alterna: tempo, notícia, tempo, notícia...
+  function telaInfo() {
+    var temClima = !!info.clima, temNot = info.noticias && info.noticias.length;
+    var usarClima = temClima && (vezClima || !temNot);
+    vezClima = !usarClima;
+    if (usarClima) return telaClima(info.clima);
+    idxNoticia = (idxNoticia + 1) % info.noticias.length;
+    return telaNoticia(info.noticias[idxNoticia]);
+  }
+
+  var NUVEM = '<path d="M19 48h28a10 10 0 0 0 1-20 15 15 0 0 0-28-4 12 12 0 0 0-1 24z" fill="#f1f5f9"/>';
+  function svg(tipo) {
+    var c = '';
+    if (tipo === 'sol') {
+      c = '<g stroke="#fcd34d" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g><circle cx="32" cy="32" r="13" fill="#fbbf24"/>';
+    } else if (tipo === 'solnuvem') {
+      c = '<g stroke="#fcd34d" stroke-width="3.5" stroke-linecap="round"><path d="M24 4v6M7 21h6M11.5 9.5l4 4M36.5 9.5l-4 4"/></g><circle cx="24" cy="22" r="10" fill="#fbbf24"/>' + NUVEM;
+    } else if (tipo === 'chuva') {
+      c = NUVEM.replace('#f1f5f9', '#cbd5e1') + '<g stroke="#60a5fa" stroke-width="3.5" stroke-linecap="round"><path d="M24 52l-3 7M34 52l-3 7M44 52l-3 7"/></g>';
+    } else if (tipo === 'raio') {
+      c = NUVEM.replace('#f1f5f9', '#94a3b8') + '<path d="M34 46l-8 11h7l-4 9 11-13h-7l4-7z" fill="#facc15"/>';
+    } else if (tipo === 'neve') {
+      c = NUVEM + '<g fill="#fff"><circle cx="24" cy="55" r="2.5"/><circle cx="34" cy="58" r="2.5"/><circle cx="44" cy="55" r="2.5"/></g>';
+    } else {
+      c = NUVEM;
+    }
+    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' + c + '</svg>';
+  }
+
+  var SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  function nomeDia(iso, i) {
+    if (i === 0) return 'Hoje';
+    if (i === 1) return 'Amanhã';
+    var p = iso.split('-'); return SEMANA[new Date(+p[0], p[1] - 1, +p[2]).getDay()];
+  }
+
+  function telaClima(c) {
+    var d = new Date(), dias = '';
+    for (var i = 0; i < c.dias.length && i < 4; i++) {
+      var x = c.dias[i];
+      dias += '<div class="cl-dia">' + nomeDia(x.data, i) + svg(x.icone) +
+        '<b>' + x.max + '°</b> <span class="min">' + x.min + '°</span>' +
+        '<div class="ch">' + (x.chuva != null ? 'Chuva ' + x.chuva + '%' : esc(x.desc)) + '</div></div>';
+    }
+    return '<div class="clima g-' + c.icone + '">' +
+      '<div class="cl-topo">PREVISÃO DO TEMPO<span class="cl-hora">' + dois(d.getHours()) + ':' + dois(d.getMinutes()) + '</span></div>' +
+      '<div class="cl-agora"><div>' + svg(c.icone) + '</div><div>' +
+        '<div class="cl-cidade">' + esc(c.cidade) + '</div>' +
+        '<div class="cl-temp">' + c.temp + '°C</div>' +
+        '<div class="cl-desc">' + esc(c.desc) + '</div>' +
+        '<div class="cl-det">Sensação ' + c.sensacao + '° · Umidade ' + c.umidade + '% · Vento ' + c.vento + ' km/h</div>' +
+      '</div></div>' +
+      '<div class="cl-dias">' + dias + '</div></div>';
+  }
+
+  function haQuanto(t) {
+    if (!t) return '';
+    var m = Math.round((Date.now() - t) / 60000);
+    if (m < 0 || m > 2880) return '';
+    if (m < 60) return ' · há ' + Math.max(1, m) + ' min';
+    var h = Math.round(m / 60); return ' · há ' + h + (h === 1 ? ' hora' : ' horas');
+  }
+
+  function telaNoticia(n) {
+    var tit = n.titulo.length > 140 ? n.titulo.slice(0, 137) + '…' : n.titulo;
+    return '<div class="nt' + (n.imagem ? '' : ' sem-img') + '">' +
+      (n.imagem ? '<img src="' + esc(n.imagem) + '"><div class="nt-grad"></div>' : '') +
+      '<div class="nt-box"><span class="nt-tag">NOTÍCIAS</span><span class="nt-fonte">' + esc(n.fonte) + haQuanto(n.data) + '</span>' +
+      '<div class="nt-tit">' + esc(tit) + '</div>' +
+      (n.resumo ? '<div class="nt-res">' + esc(n.resumo) + '</div>' : '') +
+      '</div></div>';
   }
 
   function relogio() {

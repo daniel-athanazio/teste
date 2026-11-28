@@ -163,6 +163,7 @@ app.get('/api/playlist', (req, res) => {
       origem: a.origem,
       v: a.atualizadoEm,
     })),
+    info: info.paraTv(),
   });
 });
 
@@ -251,6 +252,15 @@ app.post('/api/social/sincronizar', requireToken, async (req, res) => {
   res.json(social.publicState());
 });
 
+// ---------- previsão do tempo e notícias ----------
+const info = require('./info')({ config, saveConfig: () => writeJson(CONFIG_FILE, config) });
+
+app.get('/api/informativos', requireToken, (req, res) => res.json(info.publicState()));
+app.put('/api/informativos', requireToken, async (req, res) => {
+  try { await info.update(req.body || {}); res.json(info.publicState()); }
+  catch (e) { res.status(400).json({ erro: e.message }); }
+});
+
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ erro: err.message || 'Erro interno' });
@@ -267,4 +277,5 @@ app.listen(PORT, '0.0.0.0', () => {
     .then(q => console.log('QR code para enviar pelo celular:\n' + q))
     .catch(() => {});
   social.start();
+  info.start();
 });

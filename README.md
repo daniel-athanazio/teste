@@ -7,6 +7,7 @@ escaneando um **QR code** (celular e computador na mesma rede Wi-Fi).
 ## Recursos
 - Imagens (JPG, PNG, GIF, WebP) e vídeos (MP4, WebM, MOV)
 - **Anúncios de texto**, com cor de fundo, cor da letra e tamanho (a letra diminui sozinha para caber na tela)
+- **Previsão do tempo e notícias** intercaladas com os anúncios (tempo → notícia → tempo…)
 - **Posts do Instagram e do Facebook** entram sozinhos na TV, com a legenda e o selo da rede social
 - **Data/hora de início e fim** de cada anúncio (agendamento automático)
 - **Duração na tela** por anúncio (imagens usam um tempo padrão; vídeos tocam inteiros se a duração ficar vazia)
@@ -46,6 +47,16 @@ escaneando um **QR code** (celular e computador na mesma rede Wi-Fi).
 - Os arquivos e a configuração ficam na pasta `data/` (faça backup dela). O código de acesso está em `data/config.json`;
   apague o campo `token` e reinicie para gerar um novo (os QR codes antigos param de funcionar).
 
+## Previsão do tempo e notícias
+No painel, seção **Previsão do tempo e notícias** (o computador precisa de internet):
+
+- **Previsão do tempo:** digite a cidade. A tela mostra a temperatura agora, a sensação térmica, a umidade, o vento e a previsão de 4 dias com a chance de chuva. Os dados vêm do [Open-Meteo](https://open-meteo.com), que não exige cadastro, e são atualizados a cada 30 minutos.
+- **Notícias:** escolha as fontes (G1, G1 Economia, ge Esportes, Google Notícias ou qualquer outro endereço RSS). Cada tela mostra uma manchete com foto e resumo. As notícias são atualizadas a cada 15 minutos.
+- **Intercalar:** escolha mostrar 1 tela informativa a cada 1, 2, 3, 4 ou 5 anúncios, ou só quando não houver anúncios. As telas alternam entre tempo e notícia.
+- Se não houver nenhum anúncio no ar, a TV fica alternando só tempo e notícias.
+
+> O plano gratuito do Open-Meteo é para uso **não comercial**. Para uso em estabelecimento comercial, a Open-Meteo oferece um plano pago com uma chave própria; veja os termos no site.
+
 ## Redes sociais
 No painel, seção **Redes sociais** (o computador precisa estar conectado à internet):
 
@@ -67,6 +78,7 @@ O passo a passo para conseguir cada token aparece no próprio painel (“Como co
 ```
 server.js          servidor (Express) — API, upload, QR codes
 social.js          importação de posts do Instagram e do Facebook
+info.js            previsão do tempo (Open-Meteo) e notícias (RSS)
 public/tv.html     player da TV
 public/admin.html  painel de gerenciamento
 public/upload.html página de envio pelo celular

@@ -38,6 +38,38 @@
   </div>
 
   <div class="card">
+    <h2>Previsão do tempo e notícias</h2>
+    <p class="mut">Telas informativas que entram entre os anúncios, alternando tempo → notícia → tempo… (o computador precisa de internet).</p>
+    <div class="redes">
+      <fieldset>
+        <legend>Previsão do tempo</legend>
+        <label class="check"><input type="checkbox" id="climaAtivo"> Mostrar a previsão do tempo</label>
+        <label>Cidade</label>
+        <input type="text" id="cidade" placeholder="Ex.: Campinas">
+        <p class="mut" id="climaStatus"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Notícias</legend>
+        <label class="check"><input type="checkbox" id="noticiasAtivo"> Mostrar notícias</label>
+        <label>Fontes (endereços RSS, um por linha)</label>
+        <textarea id="feeds" rows="3"></textarea>
+        <div class="acts" id="sugeridos"></div>
+        <label>Quantidade de notícias em rodízio</label>
+        <input type="number" id="qtdNoticias" min="1" max="30">
+        <p class="mut" id="noticiasStatus"></p>
+      </fieldset>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div><label>Mostrar 1 tela informativa a cada</label>
+        <select id="aCada"><option value="1">1 anúncio</option><option value="2">2 anúncios</option><option value="3">3 anúncios</option>
+          <option value="4">4 anúncios</option><option value="5">5 anúncios</option><option value="0">Só quando não houver anúncios</option></select></div>
+      <div><label>Segundos de cada tela informativa</label><input type="number" id="infoDuracao" min="4" max="120"></div>
+    </div>
+    <div class="acts" style="margin-top:12px"><button id="salvarInfo">Salvar</button></div>
+    <div class="msg" id="infoMsg"></div>
+  </div>
+
+  <div class="card">
     <h2>Redes sociais</h2>
     <p class="mut">Os posts novos do Instagram e da Página do Facebook entram sozinhos na TV (o computador precisa de internet).
       A verificação acontece a cada <span id="intervalo">10</span> minutos.</p>
@@ -243,6 +275,38 @@ $('sincronizar').onclick = function () {
     .then(function (s) { mostrarSocial(s); carregar(); }).catch(alerta);
 };
 api('GET', '/api/social').then(mostrarSocial).catch(alerta);
+
+// ----- previsão do tempo e notícias -----
+function mostrarInfo(s) {
+  $('climaAtivo').checked = s.clima.ativo; $('cidade').value = s.clima.cidade || '';
+  $('noticiasAtivo').checked = s.noticias.ativo; $('feeds').value = s.noticias.feeds.join('\n');
+  $('qtdNoticias').value = s.noticias.quantidade; $('aCada').value = String(s.aCada); $('infoDuracao').value = s.duracao;
+  var c = s.climaAgora;
+  $('climaStatus').textContent = s.erros.clima ? 'Erro: ' + s.erros.clima
+    : c ? 'Agora em ' + c.cidade + ': ' + c.temp + '°C, ' + c.desc.toLowerCase() : '';
+  $('noticiasStatus').textContent = (s.totalNoticias ? s.totalNoticias + ' notícia(s) carregada(s)' : '') +
+    (s.erros.noticias ? ' · Erro: ' + s.erros.noticias : '');
+  var sug = $('sugeridos'); sug.innerHTML = '';
+  s.feedsSugeridos.forEach(function (f) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = '+ ' + f.nome;
+    b.onclick = function () {
+      var l = $('feeds').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (l.indexOf(f.url) < 0) l.push(f.url);
+      $('feeds').value = l.join('\n');
+    };
+    sug.appendChild(b);
+  });
+}
+$('salvarInfo').onclick = function () {
+  var m = $('infoMsg'); m.textContent = 'Salvando e buscando dados…'; m.className = 'msg';
+  api('PUT', '/api/informativos', {
+    aCada: $('aCada').value, duracao: $('infoDuracao').value,
+    clima: { ativo: $('climaAtivo').checked, cidade: $('cidade').value },
+    noticias: { ativo: $('noticiasAtivo').checked, feeds: $('feeds').value.split('\n'), quantidade: $('qtdNoticias').value },
+  }).then(function (s) { mostrarInfo(s); m.textContent = '✔ Salvo! A TV atualiza em até 20 segundos.'; m.className = 'msg ok'; })
+    .catch(function (e) { m.textContent = e.message; m.className = 'msg err'; });
+};
+api('GET', '/api/informativos').then(mostrarInfo).catch(alerta);
 
 setupForm($('form'), carregar);
 carregar();
