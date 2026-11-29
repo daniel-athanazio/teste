@@ -51,6 +51,8 @@
   .chk input { width:18px; height:18px; }
   details summary { cursor:pointer; color:var(--pri); margin-top:6px; font-size:14px; }
   details ol { font-size:13px; padding-left:18px; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px 16px; }
+  .kv div b { display:block; font-size:13px; color:var(--mut); font-weight:400; }
   .hist { font-size:13px; white-space:pre-line; border-top:1px solid var(--bd); padding:6px 0; }
 </style>
 </head>
@@ -149,6 +151,18 @@
   </div>
 
   <div class="card">
+    <h2>📱 App Android das TVs</h2>
+    <p class="mut">Publique aqui uma nova versão do app <b>Painel TV</b>. Os sistemas dos clientes baixam em até 6 horas
+      e as TVs com o app se atualizam sozinhas (verificam a cada 6 horas e 1 minuto depois de ligar).</p>
+    <div class="kv" id="appInfo"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label>Novo APK (gerado por android-tv/compilar.sh)</label><input type="file" id="appArq" accept=".apk"></div>
+      <div style="flex:0 0 auto"><button id="appPublicar">Publicar nova versão</button></div>
+    </div>
+    <div id="appMsg"></div>
+  </div>
+
+  <div class="card">
     <h2>Arquivo para o app do cliente</h2>
     <p>Baixe o arquivo <b>licenca-config.json</b> e coloque-o na pasta do Painel de Anúncios antes de entregar ao cliente.
       Ele contém o endereço deste servidor (<code id="srv"></code>) e a chave pública que confere as licenças.</p>
@@ -171,7 +185,7 @@ function esc(t) { var d = document.createElement('div'); d.textContent = t == nu
 function mostrarLogin() { $('app').hidden = true; $('sair').hidden = true; $('login').hidden = false; }
 function iniciar() {
   api('GET', '/api/sessao').then(function (s) {
-    if (s.logado) { $('login').hidden = true; $('app').hidden = false; $('sair').hidden = false; carregar(); carregarMonitor(); carregarAvisos(); return; }
+    if (s.logado) { $('login').hidden = true; $('app').hidden = false; $('sair').hidden = false; carregar(); carregarMonitor(); carregarAvisos(); carregarApp(); return; }
     modoConfig = !s.configurado;
     $('loginTitulo').textContent = modoConfig ? 'Criar senha do painel' : 'Entrar';
     $('confBox').hidden = $('codigoBox').hidden = !modoConfig;
@@ -269,7 +283,7 @@ function carregarMonitor() {
         var cls = !c.appOnline ? 'cin' : t.online ? 'on' : t.ultimoContato ? 'off' : 'cin';
         var txt = !c.appOnline ? 'sem informação' : t.online ? 'Online' : t.ultimoContato ? 'Offline ' + quando(t.ultimoContato) : 'Nunca conectou';
         d.innerHTML = '<div><span class="dot ' + cls + '"></span><b class="n"></b>' + (t.monitorar ? '' : ' <span class="mut">(sem alerta)</span>') + '</div>' +
-          '<div class="mut">' + txt + (t.alertando ? ' · 🔔 avisado' : '') + '</div><div class="mut ex"></div>';
+          '<div class="mut">' + txt + (t.alertando ? ' · 🔔 avisado' : '') + ' · ' + (t.app ? 'App ' + esc(t.app) : 'navegador') + '</div><div class="mut ex"></div>';
         d.querySelector('.n').textContent = t.nome;
         d.querySelector('.ex').textContent = t.online && t.exibindo ? 'Exibindo: ' + t.exibindo : '';
         g.appendChild(d);
@@ -286,6 +300,27 @@ function carregarMonitor() {
     document.title = (problemas.length ? '⚠️ (' + problemas.length + ') ' : '') + 'Licenças — Painel de Anúncios';
   });
 }
+
+// ===== app Android =====
+function carregarApp() {
+  return api('GET', '/api/app-tv').then(function (d) {
+    var p = d.publicada, el = $('appInfo'); el.innerHTML = '';
+    var itens = [['Versão publicada', p ? p.versionName + ' (código ' + p.versionCode + ')' : 'nenhuma ainda'],
+      ['Publicada em', p ? new Date(p.publicadoEm).toLocaleString('pt-BR') : '—'],
+      ['Tamanho', p ? Math.round(p.tamanho / 1024) + ' KB' : '—'],
+      ['TVs por versão', Object.keys(d.versoes).map(function (v) { return v + ': ' + d.versoes[v]; }).join(' · ') || '—']];
+    itens.forEach(function (x) { var div = document.createElement('div'); var b = document.createElement('b'); b.textContent = x[0]; div.appendChild(b); div.appendChild(document.createTextNode(x[1])); el.appendChild(div); });
+  });
+}
+$('appPublicar').onclick = function () {
+  var f = $('appArq').files[0], m = $('appMsg');
+  if (!f) { m.className = 'erro'; m.textContent = 'Escolha o arquivo .apk'; return; }
+  m.className = 'okmsg'; m.textContent = 'Enviando…';
+  fetch('/api/app-tv', { method: 'POST', headers: { 'Content-Type': 'application/vnd.android.package-archive' }, body: f })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Erro'); return j; }); })
+    .then(function (j) { m.className = 'okmsg'; m.textContent = '✔ Versão ' + j.versionName + ' publicada. Os clientes recebem em até 6 horas.'; $('appArq').value = ''; carregarApp(); })
+    .catch(function (e) { m.className = 'erro'; m.textContent = e.message; });
+};
 
 // ===== avisos =====
 function carregarAvisos() {

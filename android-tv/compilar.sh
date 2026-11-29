@@ -11,4 +11,7 @@ else
 fi
 ./gradlew assembleRelease $ASSIN $EXTRA || exit 1
 cp app/build/outputs/apk/release/app-release.apk ../public/downloads/painel-tv.apk
-echo "Pronto: public/downloads/painel-tv.apk  (o servidor oferece em http://<servidor>/app)"
+node -e "const i=require('../apk-info').apkInfo('../public/downloads/painel-tv.apk');console.log('Versão '+i.versionName+' (código '+i.versionCode+'), '+Math.round(i.tamanho/1024)+' KB')" 2>/dev/null
+echo "Pronto: public/downloads/painel-tv.apk"
+echo "Para atualizar as TVs de todos os clientes: publique este arquivo no servidor de licenças (\"App Android das TVs\")."
+echo "Lembrete: a cada nova versão, aumente versionCode e versionName em app/build.gradle."

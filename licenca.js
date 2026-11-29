@@ -138,5 +138,11 @@ module.exports = function createLicenca({ DATA_DIR }) {
     marcar(); setInterval(marcar, 10 * 60 * 1000);
   }
 
-  return { ativar, renovar, estado, reportar, valida: () => verificar().valida, maxTelas: () => (verificar().dados || {}).maxTelas || 0, start };
+  // dados para falar com o servidor do fornecedor (só com licença válida)
+  function credenciais() {
+    if (erroConfig || !est.chave || !verificar().valida) return null;
+    return { servidor: cfgServidor, chave: est.chave, instalacao: est.instalacao };
+  }
+
+  return { ativar, renovar, estado, reportar, credenciais, valida: () => verificar().valida, maxTelas: () => (verificar().dados || {}).maxTelas || 0, start };
 };

@@ -2,6 +2,9 @@ package br.com.painelanuncios.tv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.IntentFilter;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -90,6 +93,8 @@ public class MainActivity extends Activity {
         raiz.addView(aviso, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         observarRede();
         h.postDelayed(vigia, VIGIA_MS);
+        h.postDelayed(checarAtualizacao, 60_000);  // 1 min depois de abrir, e depois a cada 6 h
+        if (Atualizador.ehDono(this)) fixarComoInicio();
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -272,6 +277,25 @@ public class MainActivity extends Activity {
             h.postDelayed(this, VIGIA_MS);
         }
     };
+
+    /** Atualização automática do app (ver Atualizador). */
+    private final Runnable checarAtualizacao = new Runnable() {
+        @Override public void run() {
+            if (!falhou) Atualizador.verificar(MainActivity.this, false, null);
+            h.postDelayed(this, 6 * 3600_000L);
+        }
+    };
+
+    /** No modo "proprietário do dispositivo", fixa o app como tela inicial (sem perguntar). */
+    private void fixarComoInicio() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            IntentFilter f = new IntentFilter(Intent.ACTION_MAIN);
+            f.addCategory(Intent.CATEGORY_HOME);
+            f.addCategory(Intent.CATEGORY_DEFAULT);
+            dpm.addPersistentPreferredActivity(new ComponentName(this, Admin.class), f, new ComponentName(this, MainActivity.class));
+        } catch (Throwable ignore) {}
+    }
 
     /** Ponte chamada pela página da TV. */
     class Ponte {

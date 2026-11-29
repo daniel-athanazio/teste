@@ -2,6 +2,8 @@ package br.com.painelanuncios.tv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -26,7 +28,7 @@ public class ConfigActivity extends Activity {
     private EditText url, pin;
     private CheckBox som, auto;
     private Button orient;
-    private TextView statusAuto, achados;
+    private TextView statusAuto, achados, statusAtualiza;
     private LinearLayout listaAchados;
     private int orientacao;
 
@@ -90,6 +92,18 @@ public class ConfigActivity extends Activity {
         botao(l, "Permitir abrir ao ligar (Android 10 ou mais novo)", v -> pedirSobreposicao());
         botao(l, "⭐ Usar como tela inicial do aparelho (mais rápido e confiável)", v -> telaInicial());
 
+        texto(l, "Atualizações do app", 18, 0xFFE5E7EB);
+        statusAtualiza = texto(l, "", 15, 0xFF9CA3AF);
+        botao(l, "Procurar atualização agora", v -> {
+            statusAtualiza.setText("Procurando…");
+            Atualizador.verificar(this, true, m -> runOnUiThread(() -> statusAtualiza.setText(m)));
+        });
+        if (Build.VERSION.SDK_INT >= 26) botao(l, "Permitir atualizações automáticas (instalar apps desconhecidos)", v -> {
+            if (!abrir(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))))
+                Toast.makeText(this, "Abra Configurações → Apps → Painel TV → Instalar apps desconhecidos", Toast.LENGTH_LONG).show();
+        });
+        if (Atualizador.ehDono(this)) botao(l, "Sair do modo administrador do aparelho", v -> sairModoDono());
+
         texto(l, "PIN para abrir estas configurações (opcional)", 18, 0xFFE5E7EB);
         pin = new EditText(this);
         pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -104,11 +118,34 @@ public class ConfigActivity extends Activity {
         texto(l, "Dica: no painel, segure OK no controle (ou aperte MENU, ou VOLTAR 5 vezes) para voltar a esta tela.", 14, 0xFF9CA3AF);
 
         atualizarStatusAuto();
+        atualizarStatusAtualiza();
         (prefs.url().isEmpty() ? url : salvar).requestFocus();
         if (prefs.url().isEmpty()) procurar();
     }
 
-    @Override protected void onResume() { super.onResume(); if (statusAuto != null) atualizarStatusAuto(); }
+    @Override protected void onResume() { super.onResume(); if (statusAuto != null) { atualizarStatusAuto(); atualizarStatusAtualiza(); } }
+
+    private void atualizarStatusAtualiza() {
+        String s = "Versão instalada: " + BuildConfig.VERSION_NAME;
+        if (Atualizador.ehDono(this)) s += "  ·  modo administrador: atualiza sem perguntar";
+        else if (!Atualizador.podeInstalar(this)) s += "\n⚠ Falta permitir \"instalar apps desconhecidos\" (botão abaixo) para atualizar sozinho.";
+        else if (Build.VERSION.SDK_INT >= 31) s += "  ·  atualiza sozinho, sem perguntar";
+        else s += "  ·  ao atualizar, o Android pede para confirmar \"Instalar\" com o controle";
+        String u = Atualizador.ultima(this);
+        statusAtualiza.setText(u.isEmpty() ? s : s + "\nÚltima verificação: " + u);
+    }
+
+    private void sairModoDono() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            dpm.clearPackagePersistentPreferredActivities(new ComponentName(this, Admin.class), getPackageName());
+            dpm.clearDeviceOwnerApp(getPackageName());
+            Toast.makeText(this, "Modo administrador desativado.", Toast.LENGTH_LONG).show();
+            recreate();
+        } catch (Throwable e) {
+            Toast.makeText(this, "Não foi possível: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
 
     private void atualizarOrient() { orient.setText("Orientação da tela: " + Prefs.NOMES_ORIENTACAO[orientacao]); }
 

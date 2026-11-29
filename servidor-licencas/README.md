@@ -34,6 +34,12 @@ Coloque um proxy com HTTPS na frente (Nginx, Caddy etc.) e defina `TRUST_PROXY=1
 | **Liberar instalação** | Permite ativar a mesma chave em outro computador ou servidor (ex.: troca de PC). |
 | **Excluir** | A chave deixa de existir; as TVs param em até 6 horas. |
 
+## 📱 App Android das TVs (atualização automática)
+Em **App Android das TVs**, envie o APK novo (gerado por `android-tv/compilar.sh`) e clique em **Publicar nova versão**.
+O servidor lê a versão de dentro do APK e recusa arquivos que não sejam o Painel TV ou que não sejam mais novos que o publicado.
+Os sistemas dos clientes (só com licença válida) baixam em até 6 horas e as TVs se atualizam sozinhas.
+O painel mostra quantas TVs estão em cada versão. Detalhes em [android-tv/README.md](../android-tv/README.md#-atualização-automática).
+
 ## 📡 Central de monitoramento
 O sistema de cada cliente envia a este servidor, **a cada minuto**, a situação de todas as TVs dele.
 No topo do painel você vê todos os clientes juntos:

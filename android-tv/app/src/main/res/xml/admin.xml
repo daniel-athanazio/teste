@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modo "proprietário do dispositivo" (opcional, ativado por ADB): atualizações 100% silenciosas e app fixo como tela inicial -->
+<device-admin>
+    <uses-policies />
+</device-admin>

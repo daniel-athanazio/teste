@@ -39,6 +39,7 @@ module.exports = function createMonitor({ DATA_DIR, config, salvarConfig, chaves
       ultimoContato: Number(t.ultimoContato) || null,
       exibindo: t.exibindo ? String(t.exibindo).slice(0, 120) : null,
       ip: t.ip ? String(t.ip).slice(0, 60) : null,
+      app: t.app ? String(t.app).slice(0, 20) : null,
     })) : [];
     const hhmm = s => (/^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null);
     status[k.chave] = {

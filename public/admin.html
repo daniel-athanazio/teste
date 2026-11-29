@@ -306,7 +306,7 @@ function renderTelas(d) {
     el.querySelector('.nm').value = t.nome;
     var appV = /PainelAnunciosTV\/([\d.]+)/.exec(t.agente || '');
     el.querySelector('.ex').textContent = (t.online && t.exibindoTitulo ? 'Exibindo: ' + t.exibindoTitulo : '') + (t.ip ? ' · IP ' + t.ip : '') +
-      (appV ? ' · App Android ' + appV[1] : ' · navegador');
+      (appV ? ' · App Android ' + appV[1] + (d.appDisponivel && appV[1] !== d.appDisponivel ? ' (atualização ' + d.appDisponivel + ' pendente)' : '') : ' · navegador');
     el.querySelector('.mon').checked = t.monitorar;
     el.querySelector('.mon').onchange = function () { api('PUT', '/api/telas/' + t.id, { monitorar: this.checked }).then(carregarTelas).catch(alerta); };
     el.querySelector('.ren').onclick = function () { api('PUT', '/api/telas/' + t.id, { nome: el.querySelector('.nm').value }).then(carregarTelas).catch(alerta); };

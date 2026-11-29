@@ -199,6 +199,52 @@ app.delete('/api/chaves/:chave', admin, (req, res) => {
   chaves = chaves.filter(k => normalizar(k.chave) !== normalizar(req.params.chave)); salvarChaves(); res.json({ ok: true });
 });
 
+// ===== App Android das TVs: versão publicada pelo fornecedor =====
+const { apkInfo, PACOTE_TV } = require('./apk-info');
+const APP_DIR = path.join(DATA_DIR, 'app');
+fs.mkdirSync(APP_DIR, { recursive: true });
+const APP_APK = path.join(APP_DIR, 'painel-tv.apk'), APP_META = path.join(APP_DIR, 'meta.json');
+const metaApp = () => ler(APP_META, null);
+
+// cliente com licença válida e instalação reconhecida
+function clienteValido(req) {
+  const { chave, instalacao } = req.body || {};
+  const k = acharChave(chave);
+  return k && k.ativa && k.instalacao && k.instalacao === instalacao && fimDoDia(k.validoAte) >= Date.now() ? k : null;
+}
+app.post('/api/v1/app-tv', limite(60, 15 * 60 * 1000), (req, res) => {
+  if (!clienteValido(req)) return res.status(403).json({ erro: 'Licença inválida' });
+  const m = metaApp();
+  if (!m) return res.status(404).json({ erro: 'Nenhuma versão publicada' });
+  res.json(m);
+});
+app.post('/api/v1/app-tv/apk', limite(20, 15 * 60 * 1000), (req, res) => {
+  if (!clienteValido(req)) return res.status(403).json({ erro: 'Licença inválida' });
+  if (!metaApp()) return res.status(404).json({ erro: 'Nenhuma versão publicada' });
+  res.sendFile(APP_APK, { headers: { 'Content-Type': 'application/vnd.android.package-archive' } });
+});
+
+app.get('/api/app-tv', admin, (req, res) => {
+  const versoes = {};
+  for (const c of monitor.painel()) for (const t of c.telas) {
+    const v = t.app || 'navegador'; versoes[v] = (versoes[v] || 0) + 1;
+  }
+  res.json({ publicada: metaApp(), versoes });
+});
+app.post('/api/app-tv', admin, express.raw({ type: () => true, limit: '200mb' }), (req, res) => {
+  let i;
+  try { i = apkInfo(req.body); } catch (e) { return res.status(400).json({ erro: 'Arquivo inválido: ' + e.message }); }
+  if (i.pacote !== PACOTE_TV) return res.status(400).json({ erro: `Este APK não é o Painel TV (pacote ${i.pacote}).` });
+  const atual = metaApp();
+  if (atual && i.versionCode <= atual.versionCode) {
+    return res.status(400).json({ erro: `A versão enviada (${i.versionName}, código ${i.versionCode}) não é mais nova que a publicada (${atual.versionName}, código ${atual.versionCode}). Aumente o versionCode no build.gradle.` });
+  }
+  fs.writeFileSync(APP_APK + '.tmp', req.body); fs.renameSync(APP_APK + '.tmp', APP_APK);
+  const meta = { versionCode: i.versionCode, versionName: i.versionName, sha256: i.sha256, tamanho: i.tamanho, publicadoEm: new Date().toISOString() };
+  gravar(APP_META, meta);
+  res.json(meta);
+});
+
 // ===== Central de monitoramento e avisos =====
 app.get('/api/monitor', admin, (req, res) => res.json(monitor.painel()));
 app.get('/api/avisos', admin, (req, res) => res.json(monitor.publicoAvisos()));

@@ -155,11 +155,18 @@ app.get('/', (req, res) => res.redirect('/admin.html'));
 // O app Android "Painel TV" usa este endereço para achar o servidor na rede local
 app.get('/api/descoberta', (req, res) => res.json({ app: 'painel-anuncios', versao: require('./package.json').version }));
 
-// Download do app Android para TV Box / TV stick:  http://<servidor>/app
-const APK = path.join(__dirname, 'public', 'downloads', 'painel-tv.apk');
+// App Android das TVs: download em http://<servidor>/app e versão atual (usada pela atualização automática)
+const appTv = require('./app-tv')({ DATA_DIR, licenca });
 app.get(['/app', '/apk'], (req, res) => {
-  if (!fs.existsSync(APK)) return res.status(404).send('App ainda não disponível neste servidor.');
-  res.download(APK, 'painel-tv.apk', { headers: { 'Content-Type': 'application/vnd.android.package-archive' } });
+  const m = appTv.melhor();
+  if (!m) return res.status(404).send('App ainda não disponível neste servidor.');
+  res.download(m.arquivo, 'painel-tv.apk', { headers: { 'Content-Type': 'application/vnd.android.package-archive' } });
+});
+app.get('/api/app/versao', (req, res) => {
+  const m = appTv.melhor();
+  if (!m) return res.status(404).json({ erro: 'App não disponível' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ versionCode: m.versionCode, versionName: m.versionName, sha256: m.sha256, tamanho: m.tamanho, url: '/app' });
 });
 app.get('/tv', (req, res) => res.redirect('/tv.html'));
 app.get('/admin', (req, res) => res.redirect('/admin.html'));
@@ -259,6 +266,7 @@ app.get('/api/telas', exigeAdmin, (req, res) => {
   res.json({
     telas: telas.lista().map(t => ({ ...t, exibindoTitulo: tituloExibindo(t.exibindo) })),
     alertas: telas.alertas(), horario: config.alertas, maxTelas: licenca.maxTelas(),
+    appDisponivel: (appTv.melhor() || {}).versionName || null,
   });
 });
 app.get('/api/telas/nomes', exigeEnvio, (req, res) => res.json(telas.nomes()));
@@ -415,11 +423,13 @@ app.listen(PORT, '0.0.0.0', () => {
   if (!config.senhaHash) console.log('Primeiro acesso: abra o painel e informe a chave de licença e uma senha.');
   console.log('Deixe esta janela aberta enquanto usar o painel.\n');
   licenca.start();
+  appTv.start();
   // status das telas para a central de monitoramento do fornecedor (a cada minuto)
   const reportar = () => licenca.reportar({
     janela: config.alertas, fusoMin: new Date().getTimezoneOffset(),
     telas: telas.lista().map(t => ({ id: t.id, nome: t.nome, online: t.online, monitorar: t.monitorar,
-      ultimoContato: t.ultimoContato, ip: t.ip, exibindo: tituloExibindo(t.exibindo) })),
+      ultimoContato: t.ultimoContato, ip: t.ip, exibindo: tituloExibindo(t.exibindo),
+      app: (/PainelAnunciosTV\/([\d.]+)/.exec(t.agente || '') || [])[1] || null })),
   });
   // espera as TVs reconectarem após um reinício, para não acusar offline à toa
   setTimeout(() => { reportar(); setInterval(reportar, (Number(process.env.STATUS_INTERVALO_SEG) || 60) * 1000); },
