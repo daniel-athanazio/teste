@@ -106,6 +106,11 @@ Os dados ficam na pasta `dados/` do servidor (faça backup dela).
 
 A TV fica cadastrada mesmo se for desligada ou se o navegador for fechado. Aperte **OK** no controle para tela cheia.
 
+### App Android para TV Box / TV stick (abre sozinho ao ligar)
+Em aparelhos Android (TV Box, TV stick como o Tomate M10, TVs com Android/Google TV), instale o app **Painel TV**:
+no aparelho, abra `http://<servidor>/app` para baixar. Ele abre sozinho ao ligar, em tela cheia, acha o servidor na rede
+e se recupera sozinho de quedas. Veja o passo a passo em [android-tv/README.md](android-tv/README.md).
+
 ### 2. Monitorar as telas
 - A seção **Telas** mostra cada TV: 🟢 online / 🔴 offline, último contato, o que está exibindo agora e o IP.
 - Se uma TV monitorada ficar **mais de ~1 minuto sem dar sinal**, aparece uma **faixa vermelha** no topo do painel
@@ -168,6 +173,8 @@ public/upload.html página de envio pelo celular
 public/login.html  login e primeiro acesso
 servidor-licencas/ servidor de licenças (roda no servidor do fornecedor)
 Dockerfile, docker-compose.yml, Caddyfile   instalação na nuvem
+android-tv/        app Android "Painel TV" (TV Box / TV stick)
+public/downloads/  APK pronto, baixado pelas TVs em http://<servidor>/app
 public/form.js     formulário de envio (compartilhado)
 data/              anúncios, mídias, telas, licença e configuração (criado na primeira execução)
 ```

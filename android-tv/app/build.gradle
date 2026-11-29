@@ -1,0 +1,47 @@
+plugins { id 'com.android.application' }
+
+// Endereço do servidor já embutido no app (opcional):  ./gradlew assembleRelease -PservidorUrl=https://anuncios.loja.com.br
+def servidorUrl = project.findProperty('servidorUrl') ?: ''
+
+android {
+    namespace 'br.com.painelanuncios.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'br.com.painelanuncios.tv'
+        minSdk 21          // Android 5.0+ (cobre praticamente todo TV Box / TV stick)
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'SERVIDOR_PADRAO', "\"${servidorUrl}\""
+    }
+
+    // Assinatura: use a sua chave (keystore) para poder atualizar o app nos aparelhos sem desinstalar.
+    // Informe em ~/.gradle/gradle.properties ou na linha de comando:
+    //   PAINEL_KEYSTORE=/caminho/painel-tv.jks  PAINEL_KEYSTORE_SENHA=...  PAINEL_KEY_ALIAS=painel-tv
+    signingConfigs {
+        release {
+            if (project.hasProperty('PAINEL_KEYSTORE')) {
+                storeFile file(PAINEL_KEYSTORE)
+                storePassword PAINEL_KEYSTORE_SENHA
+                keyAlias PAINEL_KEY_ALIAS
+                keyPassword PAINEL_KEYSTORE_SENHA
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig project.hasProperty('PAINEL_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

@@ -44,6 +44,7 @@
       <h2>Exibir na TV</h2>
       <p>No navegador da Smart TV ou TV Box, digite:</p>
       <p style="font-size:24px;font-weight:700;word-break:break-all" id="tvUrl"></p>
+      <p class="mut">📱 <b>TV Box / TV stick Android:</b> instale o app <b>Painel TV</b>, que abre sozinho ao ligar. No aparelho, baixe em <b class="appUrlTxt"></b> (pelo navegador ou pelo app “Downloader”).</p>
       <p class="mut">Na primeira vez aparece um código: cadastre-o em <b>Telas</b>, acima. Pressione OK/Enter na TV para tela cheia. Para vídeos com som, use <code>?som=1</code> no final do endereço.</p>
       <label>Tempo padrão de cada imagem (segundos)</label>
       <div class="row"><input type="number" id="padrao" min="1"><button class="sec" id="salvarPadrao" style="flex:0 0 auto">Salvar</button></div>
@@ -303,7 +304,9 @@ function renderTelas(d) {
       '<div class="acts" style="margin:0"><label class="check" style="font-size:14px" title="Avisar quando ficar offline"><input type="checkbox" class="mon"> Alertar</label>' +
       '<button class="sec ren">Renomear</button><button class="del rem">Remover</button></div>';
     el.querySelector('.nm').value = t.nome;
-    el.querySelector('.ex').textContent = (t.online && t.exibindoTitulo ? 'Exibindo: ' + t.exibindoTitulo : '') + (t.ip ? ' · IP ' + t.ip : '');
+    var appV = /PainelAnunciosTV\/([\d.]+)/.exec(t.agente || '');
+    el.querySelector('.ex').textContent = (t.online && t.exibindoTitulo ? 'Exibindo: ' + t.exibindoTitulo : '') + (t.ip ? ' · IP ' + t.ip : '') +
+      (appV ? ' · App Android ' + appV[1] : ' · navegador');
     el.querySelector('.mon').checked = t.monitorar;
     el.querySelector('.mon').onchange = function () { api('PUT', '/api/telas/' + t.id, { monitorar: this.checked }).then(carregarTelas).catch(alerta); };
     el.querySelector('.ren').onclick = function () { api('PUT', '/api/telas/' + t.id, { nome: el.querySelector('.nm').value }).then(carregarTelas).catch(alerta); };
@@ -392,6 +395,7 @@ function carregarInfo() {
     $('uploadUrl').href = $('uploadUrl').textContent = i.uploadUrl;
     $('tvUrl').textContent = i.tvUrl;
     Array.prototype.forEach.call(document.querySelectorAll('.tvUrlTxt'), function (e) { e.textContent = i.tvUrl; });
+    Array.prototype.forEach.call(document.querySelectorAll('.appUrlTxt'), function (e) { e.textContent = i.tvUrl.replace(/\/tv$/, '/app'); });
     $('padrao').value = i.defaultImageSeconds;
     $('urlPublica').value = i.urlPublica; $('urlPublica').placeholder = i.urlPublicaEnv || 'Ex.: https://anuncios.minhaloja.com.br';
   });

@@ -137,6 +137,7 @@
         'No painel de anúncios, vá em <b>Telas → Adicionar tela</b> e digite este código.<br>Servidor: ' + esc(location.host),
         d.codigo.slice(0, 3) + ' ' + d.codigo.slice(3));
       var tentar = function () {
+        sinal();
         get('/api/telas/parear/' + d.id + '?s=' + encodeURIComponent(d.segredo), function (r) {
           if (r.status === 'aprovado') {
             gravarToken(r.token); pareando = false; esconderAviso(); carregar(true);
@@ -157,7 +158,12 @@
     return true;
   }
 
+  // App Android "Painel TV": avisa que a página está viva (o app recarrega se ela travar)
+  var APP = window.PainelTV || null;
+  function sinal() { try { if (APP) APP.ping(); } catch (e) {} }
+
   function carregar(primeira) {
+    sinal();
     if (pareando) return;
     get('/api/playlist?exibindo=' + encodeURIComponent(atual), function (d) {
       if (bloqueado) { bloqueado = false; esconderAviso(); primeira = true; }
@@ -190,6 +196,7 @@
   function agendar(seg) { clearTimeout(timer); timer = setTimeout(proximo, Math.max(1, seg) * 1000); }
 
   function proximo() {
+    sinal();
     clearTimeout(timer); timer = null;
     var inf = temInfo();
     if (!playlist.length && !inf) {
@@ -382,7 +389,7 @@
   wake();
 
   var dica = document.getElementById('dica');
-  dica.style.display = 'block'; setTimeout(function () { dica.style.display = 'none'; }, 6000);
+  if (!APP) { dica.style.display = 'block'; setTimeout(function () { dica.style.display = 'none'; }, 6000); }
 
   relogio(); setInterval(relogio, 10000);
   carregar(true);

@@ -151,6 +151,16 @@ app.use('/media', (req, res, next) => {
 }, express.static(MEDIA_DIR, { maxAge: '7d' }));
 
 app.get('/', (req, res) => res.redirect('/admin.html'));
+
+// O app Android "Painel TV" usa este endereço para achar o servidor na rede local
+app.get('/api/descoberta', (req, res) => res.json({ app: 'painel-anuncios', versao: require('./package.json').version }));
+
+// Download do app Android para TV Box / TV stick:  http://<servidor>/app
+const APK = path.join(__dirname, 'public', 'downloads', 'painel-tv.apk');
+app.get(['/app', '/apk'], (req, res) => {
+  if (!fs.existsSync(APK)) return res.status(404).send('App ainda não disponível neste servidor.');
+  res.download(APK, 'painel-tv.apk', { headers: { 'Content-Type': 'application/vnd.android.package-archive' } });
+});
 app.get('/tv', (req, res) => res.redirect('/tv.html'));
 app.get('/admin', (req, res) => res.redirect('/admin.html'));
 
