@@ -3,8 +3,13 @@
   "version": "1.0.0",
   "description": "Servidor de licenças do Painel de Anúncios (roda no servidor do fornecedor)",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js"
+  },
   "license": "UNLICENSED",
   "private": true,
-  "dependencies": { "express": "^4.21.2" }
+  "dependencies": {
+    "express": "^4.21.2",
+    "nodemailer": "^10.6.1"
+  }
 }

@@ -46,6 +46,7 @@ function novaChave() {
 }
 const normalizar = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const acharChave = c => chaves.find(k => normalizar(k.chave) === normalizar(c));
+const monitor = require('./monitor')({ DATA_DIR, config, salvarConfig: () => gravar(F.config, config), chaves: () => chaves, acharChave });
 const fimDoDia = d => new Date(d + 'T23:59:59').getTime();
 
 function assinar(payload) {
@@ -134,6 +135,15 @@ function emitir(req, res, ativando) {
 app.post('/api/v1/ativar', limite(20, 15 * 60 * 1000), (req, res) => emitir(req, res, true));
 app.post('/api/v1/renovar', limite(60, 15 * 60 * 1000), (req, res) => emitir(req, res, false));
 
+// Status das telas, enviado pelo app do cliente a cada minuto
+app.post('/api/v1/status', limite(300, 15 * 60 * 1000), (req, res) => {
+  const { chave, instalacao } = req.body || {};
+  const k = acharChave(chave);
+  if (!k || !k.instalacao || k.instalacao !== instalacao) return res.status(403).json({ erro: 'Instalação não reconhecida' });
+  monitor.receber(k, req.body);
+  res.json({ ok: true });
+});
+
 // ===== Painel do fornecedor =====
 app.get('/api/sessao', (req, res) => res.json({ configurado: !!config.senhaHash, logado: sessaoValida(req) }));
 app.post('/api/configurar', limite(5, 15 * 60 * 1000), (req, res) => {
@@ -167,6 +177,7 @@ function aplicar(k, b) {
   if (b.validoAte !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(b.validoAte)) k.validoAte = b.validoAte;
   if (b.maxTelas !== undefined) { const n = Number(b.maxTelas); if (Number.isFinite(n) && n >= 1) k.maxTelas = Math.min(Math.round(n), 1000); }
   if (b.ativa !== undefined) k.ativa = !!b.ativa;
+  if (b.monitorar !== undefined) k.monitorar = !!b.monitorar;
 }
 app.post('/api/chaves', admin, (req, res) => {
   if (!req.body.cliente) return res.status(400).json({ erro: 'Informe o cliente' });
@@ -186,6 +197,22 @@ app.put('/api/chaves/:chave', admin, (req, res) => {
 });
 app.delete('/api/chaves/:chave', admin, (req, res) => {
   chaves = chaves.filter(k => normalizar(k.chave) !== normalizar(req.params.chave)); salvarChaves(); res.json({ ok: true });
+});
+
+// ===== Central de monitoramento e avisos =====
+app.get('/api/monitor', admin, (req, res) => res.json(monitor.painel()));
+app.get('/api/avisos', admin, (req, res) => res.json(monitor.publicoAvisos()));
+app.put('/api/avisos', admin, (req, res) => {
+  try { monitor.atualizarAvisos(req.body || {}); res.json(monitor.publicoAvisos()); }
+  catch (e) { res.status(400).json({ erro: e.message }); }
+});
+app.post('/api/avisos/teste', admin, async (req, res) => {
+  const r = await monitor.enviar('✅ Teste do Painel de Anúncios: os avisos estão funcionando.', { teste: true });
+  if (!Object.keys(r).length) return res.status(400).json({ erro: 'Nenhum canal ativo e configurado.' });
+  res.json(r);
+});
+app.post('/api/avisos/telegram-chat', admin, async (req, res) => {
+  try { res.json(await monitor.descobrirChatTelegram()); } catch (e) { res.status(400).json({ erro: e.message }); }
 });
 
 // arquivo que acompanha o app do cliente (endereço deste servidor + chave pública)

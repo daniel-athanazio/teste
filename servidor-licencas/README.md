@@ -34,6 +34,31 @@ Coloque um proxy com HTTPS na frente (Nginx, Caddy etc.) e defina `TRUST_PROXY=1
 | **Liberar instalação** | Permite ativar a mesma chave em outro computador ou servidor (ex.: troca de PC). |
 | **Excluir** | A chave deixa de existir; as TVs param em até 6 horas. |
 
+## 📡 Central de monitoramento
+O sistema de cada cliente envia a este servidor, **a cada minuto**, a situação de todas as TVs dele.
+No topo do painel você vê todos os clientes juntos:
+
+- 🟢/🔴 cada TV de cada cliente (online, offline há quanto tempo, o que está exibindo);
+- **“Sistema sem comunicação”** quando o computador/servidor do cliente desligar ou perder a internet;
+- uma faixa vermelha com os problemas atuais (a aba do navegador mostra ⚠️);
+- botão **🔔/🔕** por cliente, para silenciar avisos (ex.: loja em reforma).
+
+### 🔔 Avisos para você
+Em **Avisos para você**, ative um ou mais canais e clique em **Enviar teste**:
+
+| Canal | Observações |
+|---|---|
+| **Telegram** (recomendado) | Grátis e confiável. Crie um bot com o @BotFather, cole o token e clique em **Descobrir** para achar o chat. Funciona também em grupo da equipe. |
+| **WhatsApp** | Via CallMeBot (grátis, para o seu próprio número). Para uso comercial em volume, use a API oficial do WhatsApp Business através do webhook. |
+| **E-mail** | Qualquer servidor SMTP (Gmail com “senha de app”, Outlook, provedor do seu domínio). |
+| **Webhook** | POST em JSON para n8n, Zapier, Make, sistema de chamados etc. |
+
+Como funcionam os avisos:
+- **Um aviso quando cai e outro quando volta** (com quanto tempo ficou fora). Vários problemas ao mesmo tempo vêm numa só mensagem.
+- **Atraso configurável** (padrão: 3 min), para não avisar por quedas rápidas de internet.
+- Respeitam o **horário de alerta** que cada cliente definiu no painel dele (ex.: 08:00–22:00), e a opção **Alertar** de cada TV.
+- Sistema do cliente sem comunicação por mais de **3 minutos** gera um aviso único (não um por TV).
+
 ## Configurações (variáveis de ambiente)
 | Variável | Padrão | Para que serve |
 |---|---|---|
@@ -42,6 +67,8 @@ Coloque um proxy com HTTPS na frente (Nginx, Caddy etc.) e defina `TRUST_PROXY=1
 | `CARENCIA_DIAS` | `7` | Por quantos dias o app do cliente funciona sem conseguir falar com este servidor. |
 | `PORT` | `9090` | Porta. |
 | `TRUST_PROXY` | — | Use `1` atrás de um proxy HTTPS. |
+| `APP_OFFLINE_SEG` | `180` | Depois de quantos segundos sem notícias o sistema do cliente é considerado sem comunicação. |
+| `FUSO` | `America/Sao_Paulo` | Fuso horário usado nos textos dos avisos. |
 
 ## ⚠️ Backup
 Faça backup da pasta `data/` (ou `dados/` no Docker), principalmente de **`chave-privada.pem`**.

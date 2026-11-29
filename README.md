@@ -47,6 +47,9 @@ Como a licença funciona no cliente:
   (ou no vencimento), mostrando “Exibição pausada”.
 - Sem internet, o sistema continua funcionando por até **7 dias** (configurável) e avisa no painel antes de parar.
 - O limite de telas da licença é aplicado no cadastro de TVs.
+- O sistema do cliente envia a situação das TVs ao seu servidor **a cada minuto**. Você acompanha **todos os clientes num só painel**
+  e recebe avisos por **Telegram, WhatsApp, e-mail ou webhook** quando uma TV cai ou o sistema de um cliente para de responder
+  (veja [Central de monitoramento](servidor-licencas/README.md#-central-de-monitoramento)).
 
 > **Limite desta proteção:** o código do sistema é JavaScript, que alguém com conhecimento técnico e acesso ao computador
 > poderia modificar para pular a verificação. Para dificultar isso, distribua o sistema compilado/ofuscado

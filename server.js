@@ -241,10 +241,13 @@ app.post('/api/telas/aprovar', exigeAdmin, (req, res) => {
   try { res.json(telas.aprovar(req.body.codigo, req.body.nome, licenca.maxTelas())); }
   catch (e) { res.status(400).json({ erro: e.message }); }
 });
+function tituloExibindo(id) {
+  const a = ads.find(x => x.id === id);
+  return a ? a.titulo : ({ clima: 'Previsão do tempo', noticia: 'Notícias' }[id] || null);
+}
 app.get('/api/telas', exigeAdmin, (req, res) => {
-  const titulo = id => { const a = ads.find(x => x.id === id); return a ? a.titulo : ({ clima: 'Previsão do tempo', noticia: 'Notícias' }[id] || null); };
   res.json({
-    telas: telas.lista().map(t => ({ ...t, exibindoTitulo: titulo(t.exibindo) })),
+    telas: telas.lista().map(t => ({ ...t, exibindoTitulo: tituloExibindo(t.exibindo) })),
     alertas: telas.alertas(), horario: config.alertas, maxTelas: licenca.maxTelas(),
   });
 });
@@ -402,6 +405,15 @@ app.listen(PORT, '0.0.0.0', () => {
   if (!config.senhaHash) console.log('Primeiro acesso: abra o painel e informe a chave de licença e uma senha.');
   console.log('Deixe esta janela aberta enquanto usar o painel.\n');
   licenca.start();
+  // status das telas para a central de monitoramento do fornecedor (a cada minuto)
+  const reportar = () => licenca.reportar({
+    janela: config.alertas, fusoMin: new Date().getTimezoneOffset(),
+    telas: telas.lista().map(t => ({ id: t.id, nome: t.nome, online: t.online, monitorar: t.monitorar,
+      ultimoContato: t.ultimoContato, ip: t.ip, exibindo: tituloExibindo(t.exibindo) })),
+  });
+  // espera as TVs reconectarem após um reinício, para não acusar offline à toa
+  setTimeout(() => { reportar(); setInterval(reportar, (Number(process.env.STATUS_INTERVALO_SEG) || 60) * 1000); },
+    ((Number(process.env.TELA_OFFLINE_SEG) || 75) + 5) * 1000);
   social.start();
   info.start();
 });

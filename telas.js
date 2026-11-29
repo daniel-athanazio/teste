@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { sha256 } = require('./seguranca');
 
-const OFFLINE_APOS = 75 * 1000;          // a TV consulta o servidor a cada 20 s
+const OFFLINE_APOS = (Number(process.env.TELA_OFFLINE_SEG) || 75) * 1000; // a TV consulta o servidor a cada 20 s
 const PAREAMENTO_EXPIRA = 15 * 60 * 1000;
 
 module.exports = function createTelas({ DATA_DIR, config, saveConfig }) {

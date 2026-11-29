@@ -118,6 +118,18 @@ module.exports = function createLicenca({ DATA_DIR }) {
     };
   }
 
+  // Envia ao servidor do fornecedor o status das telas (central de monitoramento)
+  async function reportar(dados) {
+    if (erroConfig || !est.chave || !est.licenca) return;
+    try {
+      await fetch(`${cfgServidor}/api/v1/status`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chave: est.chave, instalacao: est.instalacao, versao: VERSAO, ...dados }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch { /* sem internet: o servidor do fornecedor vai acusar "sistema sem comunicação" */ }
+  }
+
   function start() {
     renovar();
     setInterval(renovar, RENOVAR_A_CADA);
@@ -126,5 +138,5 @@ module.exports = function createLicenca({ DATA_DIR }) {
     marcar(); setInterval(marcar, 10 * 60 * 1000);
   }
 
-  return { ativar, renovar, estado, valida: () => verificar().valida, maxTelas: () => (verificar().dados || {}).maxTelas || 0, start };
+  return { ativar, renovar, estado, reportar, valida: () => verificar().valida, maxTelas: () => (verificar().dados || {}).maxTelas || 0, start };
 };

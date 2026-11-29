@@ -32,6 +32,26 @@
   .scroll { overflow-x:auto; }
   #login { max-width:380px; margin:60px auto; }
   .erro { color:var(--bad); margin-top:8px; }
+  .okmsg { color:var(--ok); margin-top:8px; }
+  .resumo { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+  .resumo div { background:var(--bg); border-radius:10px; padding:10px 12px; }
+  .resumo b { display:block; font-size:26px; }
+  .cli { border:1px solid var(--bd); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .cli.problema { border-color:var(--bad); box-shadow:0 0 0 2px #dc262622; }
+  .cli-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .telas { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; margin-top:8px; }
+  .tl { background:var(--bg); border-radius:8px; padding:8px 10px; font-size:14px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .dot.on { background:var(--ok); } .dot.off { background:var(--bad); } .dot.cin { background:#9ca3af; }
+  .faixa { background:var(--bad); color:#fff; padding:10px 16px; font-weight:600; }
+  fieldset { border:1px solid var(--bd); border-radius:10px; padding:10px 12px; margin:0; }
+  legend { font-weight:700; padding:0 6px; }
+  .canais { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .chk { display:flex; align-items:center; gap:8px; color:var(--tx); font-size:15px; margin:6px 0; }
+  .chk input { width:18px; height:18px; }
+  details summary { cursor:pointer; color:var(--pri); margin-top:6px; font-size:14px; }
+  details ol { font-size:13px; padding-left:18px; }
+  .hist { font-size:13px; white-space:pre-line; border-top:1px solid var(--bd); padding:6px 0; }
 </style>
 </head>
 <body>
@@ -46,7 +66,14 @@
   <div class="erro" id="loginErro"></div>
 </div>
 
+<div class="faixa" id="faixa" hidden></div>
 <main id="app" hidden>
+  <div class="card">
+    <h2>📡 Monitoramento <span class="mut" id="monAtual"></span></h2>
+    <div class="resumo" id="monResumo"></div>
+    <div id="monLista"></div>
+  </div>
+
   <div class="card">
     <h2>Nova licença</h2>
     <div class="row">
@@ -64,6 +91,61 @@
       <thead><tr><th>Cliente</th><th>Chave</th><th>Situação</th><th>Válida até</th><th>Telas</th><th>Instalação</th><th>Último contato</th><th>Ações</th></tr></thead>
       <tbody id="lista"></tbody>
     </table></div>
+  </div>
+
+  <div class="card">
+    <h2>🔔 Avisos para você</h2>
+    <p class="mut">Quando uma tela monitorada de qualquer cliente ficar offline (ou o sistema inteiro do cliente parar de responder),
+      você recebe um aviso — e outro quando voltar. Os avisos respeitam o horário de alerta configurado no painel de cada cliente.</p>
+    <div class="row" style="margin-bottom:10px"><div style="flex:0 1 330px"><label>Avisar depois de quantos minutos offline</label>
+      <input type="number" id="atraso" min="0" max="120"></div></div>
+    <div class="canais">
+      <fieldset><legend>Telegram (recomendado, grátis)</legend>
+        <label class="chk"><input type="checkbox" id="tgAtivo"> Ativar</label>
+        <label>Token do bot <span class="mut" id="tgTem"></span></label><input id="tgToken" type="password" autocomplete="off" placeholder="123456:ABC...">
+        <label>Chat ID</label>
+        <div class="row"><input id="tgChat" placeholder="Ex.: 123456789"><button class="sec" id="tgDescobrir" style="flex:0 0 auto">Descobrir</button></div>
+        <details><summary>Como configurar</summary><ol>
+          <li>No Telegram, fale com <b>@BotFather</b>, envie <code>/newbot</code> e siga os passos. Ele envia o <b>token</b>.</li>
+          <li>Cole o token acima e clique em <b>Salvar</b>.</li>
+          <li>Abra o seu bot no Telegram e envie “oi” (ou adicione o bot a um grupo da equipe e envie uma mensagem no grupo).</li>
+          <li>Clique em <b>Descobrir</b> para preencher o Chat ID, depois em <b>Salvar</b> e <b>Enviar teste</b>.</li>
+        </ol></details>
+      </fieldset>
+      <fieldset><legend>WhatsApp (CallMeBot)</legend>
+        <label class="chk"><input type="checkbox" id="waAtivo"> Ativar</label>
+        <label>Seu número com DDI</label><input id="waTel" placeholder="+5511999990000">
+        <label>API key <span class="mut" id="waTem"></span></label><input id="waKey" type="password" autocomplete="off">
+        <details><summary>Como configurar</summary><ol>
+          <li>Salve o contato do CallMeBot (o número está no site <b>callmebot.com</b>, em “WhatsApp API”).</li>
+          <li>Envie para ele a mensagem: <code>I allow callmebot to send me messages</code></li>
+          <li>Você recebe a <b>API key</b>: cole aqui, salve e envie um teste.</li>
+          <li>É um serviço gratuito de terceiros, para avisos no seu próprio número. Para envio comercial em grande volume, use a API oficial do WhatsApp Business (pode ser ligada pelo webhook).</li>
+        </ol></details>
+      </fieldset>
+      <fieldset><legend>E-mail</legend>
+        <label class="chk"><input type="checkbox" id="emAtivo"> Ativar</label>
+        <div class="row"><div><label>Servidor SMTP</label><input id="emHost" placeholder="smtp.gmail.com"></div>
+          <div style="flex:0 1 90px"><label>Porta</label><input id="emPorta" type="number" placeholder="587"></div></div>
+        <label class="chk"><input type="checkbox" id="emSeguro"> Conexão SSL direta (porta 465)</label>
+        <div class="row"><div><label>Usuário</label><input id="emUser" autocomplete="off"></div>
+          <div><label>Senha <span class="mut" id="emTem"></span></label><input id="emSenha" type="password" autocomplete="new-password"></div></div>
+        <div class="row"><div><label>Remetente</label><input id="emDe" placeholder="avisos@seudominio.com"></div>
+          <div><label>Enviar para</label><input id="emPara" placeholder="voce@seudominio.com, equipe@..."></div></div>
+        <details><summary>Usando Gmail</summary><ol>
+          <li>Servidor <code>smtp.gmail.com</code>, porta <code>587</code>, usuário = seu e-mail.</li>
+          <li>Na senha, use uma <b>senha de app</b> (Conta Google → Segurança → Verificação em duas etapas → Senhas de app), não a senha normal.</li>
+        </ol></details>
+      </fieldset>
+      <fieldset><legend>Webhook (integrações)</legend>
+        <label class="chk"><input type="checkbox" id="whAtivo"> Ativar</label>
+        <label>URL</label><input id="whUrl" placeholder="https://...">
+        <p class="mut">Recebe um POST em JSON com o texto e os detalhes. Serve para n8n, Zapier, Make, WhatsApp oficial, sistemas de chamados etc.</p>
+      </fieldset>
+    </div>
+    <div class="acts" style="margin-top:12px"><button id="avSalvar">Salvar</button><button class="sec" id="avTeste">Enviar teste</button></div>
+    <div id="avMsg"></div>
+    <details style="margin-top:10px"><summary>Últimos avisos enviados</summary><div id="avHist"></div></details>
   </div>
 
   <div class="card">
@@ -89,7 +171,7 @@ function esc(t) { var d = document.createElement('div'); d.textContent = t == nu
 function mostrarLogin() { $('app').hidden = true; $('sair').hidden = true; $('login').hidden = false; }
 function iniciar() {
   api('GET', '/api/sessao').then(function (s) {
-    if (s.logado) { $('login').hidden = true; $('app').hidden = false; $('sair').hidden = false; carregar(); return; }
+    if (s.logado) { $('login').hidden = true; $('app').hidden = false; $('sair').hidden = false; carregar(); carregarMonitor(); carregarAvisos(); return; }
     modoConfig = !s.configurado;
     $('loginTitulo').textContent = modoConfig ? 'Criar senha do painel' : 'Entrar';
     $('confBox').hidden = $('codigoBox').hidden = !modoConfig;
@@ -148,7 +230,115 @@ $('criar').onclick = function () {
     .then(function (k) { $('nCliente').value = ''; $('nContato').value = ''; carregar(); prompt('Chave gerada — envie ao cliente:', k.chave); })
     .catch(function (e) { alert(e.message); });
 };
+// ===== monitoramento =====
+function quando(t) {
+  if (!t) return 'nunca';
+  var m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'agora'; if (m < 60) return 'há ' + m + ' min';
+  if (m < 1440) return 'há ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  return new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+function carregarMonitor() {
+  return api('GET', '/api/monitor').then(function (cs) {
+    var nTelas = 0, nOn = 0, nOff = 0, nSis = 0, problemas = [];
+    var lista = $('monLista'); lista.innerHTML = '';
+    if (!cs.length) lista.innerHTML = '<p class="mut">Nenhum cliente com licença ativada ainda.</p>';
+    cs.sort(function (a, b) { return probl(b) - probl(a) || a.cliente.localeCompare(b.cliente); });
+    function probl(c) { return (!c.appOnline && c.recebidoEm ? 2 : 0) + (c.telas.some(function (t) { return t.monitorar && !t.online && t.ultimoContato; }) ? 1 : 0); }
+    cs.forEach(function (c) {
+      var off = c.telas.filter(function (t) { return !t.online && t.ultimoContato; });
+      nTelas += c.telas.length; nOn += c.telas.length - off.length; nOff += off.length;
+      if (c.recebidoEm && !c.appOnline) { nSis++; if (c.monitorar) problemas.push(c.cliente + ': sistema sem comunicação'); }
+      off.forEach(function (t) { if (c.monitorar && t.monitorar && c.appOnline) problemas.push(c.cliente + ': ' + t.nome); });
+      var el = document.createElement('div');
+      el.className = 'cli' + (probl(c) && c.monitorar ? ' problema' : '');
+      var sis = !c.recebidoEm ? '<span class="tag cin">Sem dados ainda</span>'
+        : c.appOnline ? '<span class="tag ok">Sistema conectado</span>'
+        : '<span class="tag bad">Sistema sem comunicação ' + quando(c.recebidoEm) + '</span>';
+      var top = document.createElement('div'); top.className = 'cli-top';
+      top.innerHTML = '<div><b class="nm"></b> <span class="mut ct"></span></div><div class="acts">' + sis +
+        (c.janela ? ' <span class="tag cin" title="Horário de alerta do cliente">' + esc(c.janela.inicio) + '–' + esc(c.janela.fim) + (c.dentroJanela ? '' : ' (fora do horário)') + '</span>' : '') +
+        ' <button class="mini sec sil">' + (c.monitorar ? '🔔 Avisos ligados' : '🔕 Silenciado') + '</button></div>';
+      top.querySelector('.nm').textContent = c.cliente; top.querySelector('.ct').textContent = c.contato || '';
+      top.querySelector('.sil').onclick = function () { api('PUT', '/api/chaves/' + encodeURIComponent(c.chave), { monitorar: !c.monitorar }).then(carregarMonitor); };
+      el.appendChild(top);
+      var g = document.createElement('div'); g.className = 'telas';
+      if (!c.telas.length && c.recebidoEm) g.innerHTML = '<span class="mut">Nenhuma tela cadastrada</span>';
+      c.telas.forEach(function (t) {
+        var d = document.createElement('div'); d.className = 'tl';
+        var cls = !c.appOnline ? 'cin' : t.online ? 'on' : t.ultimoContato ? 'off' : 'cin';
+        var txt = !c.appOnline ? 'sem informação' : t.online ? 'Online' : t.ultimoContato ? 'Offline ' + quando(t.ultimoContato) : 'Nunca conectou';
+        d.innerHTML = '<div><span class="dot ' + cls + '"></span><b class="n"></b>' + (t.monitorar ? '' : ' <span class="mut">(sem alerta)</span>') + '</div>' +
+          '<div class="mut">' + txt + (t.alertando ? ' · 🔔 avisado' : '') + '</div><div class="mut ex"></div>';
+        d.querySelector('.n').textContent = t.nome;
+        d.querySelector('.ex').textContent = t.online && t.exibindo ? 'Exibindo: ' + t.exibindo : '';
+        g.appendChild(d);
+      });
+      el.appendChild(g); lista.appendChild(el);
+    });
+    $('monResumo').innerHTML = '<div><b>' + cs.length + '</b>clientes</div><div><b>' + nTelas + '</b>telas</div>' +
+      '<div><b style="color:var(--ok)">' + nOn + '</b>online</div><div><b style="color:var(--bad)">' + nOff + '</b>offline</div>' +
+      '<div><b style="color:var(--bad)">' + nSis + '</b>sistemas sem comunicação</div>';
+    $('monAtual').textContent = '(atualizado ' + new Date().toLocaleTimeString('pt-BR') + ')';
+    var f = $('faixa');
+    f.hidden = !problemas.length;
+    f.textContent = '⚠️ ' + problemas.length + ' problema(s): ' + problemas.join(' · ');
+    document.title = (problemas.length ? '⚠️ (' + problemas.length + ') ' : '') + 'Licenças — Painel de Anúncios';
+  });
+}
+
+// ===== avisos =====
+function carregarAvisos() {
+  return api('GET', '/api/avisos').then(function (a) {
+    $('atraso').value = a.atrasoMin;
+    $('tgAtivo').checked = a.telegram.ativo; $('tgChat').value = a.telegram.chatId || ''; $('tgTem').textContent = a.telegram.temToken ? '(já configurado)' : '';
+    $('waAtivo').checked = a.whatsapp.ativo; $('waTel').value = a.whatsapp.telefone || ''; $('waTem').textContent = a.whatsapp.temApikey ? '(já configurada)' : '';
+    $('emAtivo').checked = a.email.ativo; $('emHost').value = a.email.host || ''; $('emPorta').value = a.email.porta || '';
+    $('emSeguro').checked = !!a.email.seguro; $('emUser').value = a.email.usuario || ''; $('emDe').value = a.email.de || '';
+    $('emPara').value = a.email.para || ''; $('emTem').textContent = a.email.temSenha ? '(já configurada)' : '';
+    $('whAtivo').checked = a.webhook.ativo; $('whUrl').value = a.webhook.url || '';
+    var h = $('avHist'); h.innerHTML = a.historico.length ? '' : '<p class="mut">Nenhum aviso enviado ainda.</p>';
+    a.historico.forEach(function (x) {
+      var d = document.createElement('div'); d.className = 'hist';
+      var res = Object.keys(x.resultados).map(function (k) { return k + ': ' + x.resultados[k]; }).join(' · ');
+      d.textContent = new Date(x.em).toLocaleString('pt-BR') + ' — ' + (res || 'nenhum canal ativo') + '\n' + x.texto;
+      h.appendChild(d);
+    });
+  });
+}
+function dadosAvisos() {
+  return {
+    atrasoMin: $('atraso').value,
+    telegram: { ativo: $('tgAtivo').checked, token: $('tgToken').value, chatId: $('tgChat').value },
+    whatsapp: { ativo: $('waAtivo').checked, telefone: $('waTel').value, apikey: $('waKey').value },
+    email: { ativo: $('emAtivo').checked, host: $('emHost').value, porta: $('emPorta').value, seguro: $('emSeguro').checked,
+             usuario: $('emUser').value, senha: $('emSenha').value, de: $('emDe').value, para: $('emPara').value },
+    webhook: { ativo: $('whAtivo').checked, url: $('whUrl').value },
+  };
+}
+function msgAviso(t, ok) { var m = $('avMsg'); m.className = ok ? 'okmsg' : 'erro'; m.textContent = t; }
+function salvarAvisos() {
+  return api('PUT', '/api/avisos', dadosAvisos()).then(function () {
+    $('tgToken').value = $('waKey').value = $('emSenha').value = ''; return carregarAvisos();
+  });
+}
+$('avSalvar').onclick = function () { salvarAvisos().then(function () { msgAviso('✔ Salvo!', true); }).catch(function (e) { msgAviso(e.message); }); };
+$('avTeste').onclick = function () {
+  msgAviso('Enviando…', true);
+  salvarAvisos().then(function () { return api('POST', '/api/avisos/teste'); }).then(function (r) {
+    var falhas = Object.keys(r).filter(function (k) { return r[k] !== 'ok'; });
+    msgAviso(Object.keys(r).map(function (k) { return k + ': ' + r[k]; }).join(' · '), !falhas.length);
+    carregarAvisos();
+  }).catch(function (e) { msgAviso(e.message); });
+};
+$('tgDescobrir').onclick = function () {
+  salvarAvisos().then(function () { return api('POST', '/api/avisos/telegram-chat'); })
+    .then(function (r) { $('tgChat').value = r.chatId; msgAviso('✔ Chat encontrado: ' + (r.nome || r.chatId) + '. Clique em Enviar teste.', true); })
+    .catch(function (e) { msgAviso(e.message); });
+};
+
 iniciar();
+setInterval(function () { if (!$('app').hidden) carregarMonitor().catch(function () {}); }, 30000);
 setInterval(function () { if (!$('app').hidden && !$('lista').contains(document.activeElement)) carregar(); }, 60000);
 </script>
 </body>
