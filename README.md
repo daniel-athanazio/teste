@@ -4,6 +4,8 @@ Sistema para exibir **anúncios em imagem, vídeo e texto** no navegador de **Sm
 Pode ser instalado num **computador central da loja** (rede local) ou num **servidor na nuvem** (TVs em qualquer lugar,
 pela internet). Os anúncios podem ser enviados pelo painel ou **pelo celular**, escaneando um **QR code**.
 
+> **Também neste repositório:** [⏱️ Ponto Eletrônico](ponto/) — relógio de ponto com reconhecimento facial ou PIN, comprovante, espelho e AFD (Portaria 671/2021).
+
 ## Recursos
 - Imagens (JPG, PNG, GIF, WebP), vídeos (MP4, WebM, MOV) e **anúncios de texto**
 - **Telas identificadas**: cada TV é cadastrada com um nome (ex.: “TV do caixa”, “TV Box vitrine”)

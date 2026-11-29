@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termo de Consentimento Biométrico</title>
+<style>
+  body { font:15px/1.6 Georgia,"Times New Roman",serif; max-width:760px; margin:24px auto; padding:0 16px; color:#111; background:#fff; }
+  h1 { font-size:18px; text-align:center; } .ass { margin-top:56px; display:flex; gap:40px; } .ass div { flex:1; border-top:1px solid #000; text-align:center; padding-top:4px; font-size:13px; }
+  button { font:14px system-ui; padding:10px 18px; } @media print { button { display:none; } }
+</style>
+</head>
+<body>
+<button onclick="print()">Imprimir</button>
+<h1>TERMO DE CONSENTIMENTO PARA TRATAMENTO DE DADO BIOMÉTRICO (RECONHECIMENTO FACIAL)</h1>
+<p>Eu, <b id="nome">____________________</b>, CPF <b id="cpf">____________</b>, autorizo <b id="emp">____________________</b>
+(<span id="doc"></span>), na qualidade de controladora, a tratar meu dado biométrico facial, nos termos dos arts. 7º, 8º e 11, inciso I, da Lei nº 13.709/2018 (LGPD), observando:</p>
+<ol>
+  <li><b>Finalidade:</b> exclusivamente identificar-me no registro eletrônico de ponto e evitar marcações por outra pessoa.</li>
+  <li><b>Dado tratado:</b> é armazenado apenas um código numérico (descritor) calculado a partir do meu rosto, que não permite reconstruir a imagem. No momento de cada marcação é guardada uma foto, como prova do registro, por até <span id="ret">365</span> dias.</li>
+  <li><b>Compartilhamento:</b> os dados não serão vendidos nem compartilhados com terceiros, salvo por obrigação legal ou ordem judicial.</li>
+  <li><b>Alternativa:</b> posso registrar o ponto por PIN pessoal, sem uso da biometria, se não concordar ou revogar este consentimento.</li>
+  <li><b>Revogação e direitos:</b> posso, a qualquer tempo, revogar este consentimento e pedir a eliminação do meu dado biométrico, sem prejuízo ao meu contrato de trabalho. No desligamento, o dado biométrico é eliminado automaticamente. As marcações de ponto em si são guardadas pelo prazo exigido pela legislação trabalhista.</li>
+  <li><b>Segurança:</b> os dados ficam em servidor com acesso restrito por senha e não são enviados a serviços externos de reconhecimento.</li>
+</ol>
+<p>Local e data: ______________________________, ____/____/________</p>
+<div class="ass"><div>Colaborador(a)</div><div>Empregador</div></div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('nome')) document.getElementById('nome').textContent = q.get('nome');
+if (q.get('cpf')) document.getElementById('cpf').textContent = q.get('cpf').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+fetch('/api/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+  if (!c) return; var e = c.empresa || {};
+  if (e.razaoSocial) document.getElementById('emp').textContent = e.razaoSocial;
+  document.getElementById('doc').textContent = (e.tipoId === 'cpf' ? 'CPF ' : 'CNPJ ') + (e.documento || '');
+  document.getElementById('ret').textContent = c.retencaoFotosDias;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>Relógio de Ponto</title>
+<style>
+  :root { --bg:#0b1220; --card:#131c2e; --tx:#eef2f8; --mut:#9aa7bd; --pri:#2563eb; --ok:#16a34a; --bad:#dc2626; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--tx); font:18px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; overflow:hidden; }
+  .app { display:flex; flex-direction:column; height:100%; padding:16px; gap:12px; }
+  .topo { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .relogio { font-size:clamp(40px,9vw,72px); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+  .data { color:var(--mut); text-align:right; }
+  .cam { position:relative; flex:1; min-height:0; border-radius:20px; overflow:hidden; background:#000; }
+  video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  .guia { position:absolute; left:50%; top:48%; width:min(55%,320px); aspect-ratio:3/4; transform:translate(-50%,-50%); border:4px solid rgba(255,255,255,.55); border-radius:50%; transition:border-color .2s; }
+  .guia.vendo { border-color:#22c55e; }
+  .aviso { position:absolute; left:0; right:0; bottom:0; padding:16px; text-align:center; font-size:22px; background:linear-gradient(transparent,rgba(0,0,0,.75)); }
+  .tela { position:fixed; inset:0; background:rgba(11,18,32,.96); display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; gap:14px; z-index:5; }
+  .tela.on { display:flex; }
+  .nome { font-size:clamp(30px,7vw,52px); font-weight:700; }
+  .tipo { font-size:24px; color:var(--mut); }
+  .grande { font-size:clamp(48px,12vw,90px); font-weight:800; font-variant-numeric:tabular-nums; }
+  button { font:inherit; border:0; border-radius:14px; padding:16px 22px; background:var(--pri); color:#fff; cursor:pointer; }
+  button.sec { background:transparent; color:var(--tx); border:2px solid #334155; }
+  button.ok { background:var(--ok); font-size:24px; padding:20px 36px; }
+  .barra { width:min(420px,80vw); height:8px; background:#1e293b; border-radius:99px; overflow:hidden; }
+  .barra i { display:block; height:100%; background:var(--ok); width:100%; }
+  .qr { background:#fff; padding:10px; border-radius:12px; width:200px; }
+  .mut { color:var(--mut); font-size:16px; }
+  .erro { color:#fca5a5; font-size:26px; font-weight:700; }
+  .nomes { display:grid; gap:12px; width:min(480px,90vw); }
+  .nomes button { font-size:24px; padding:20px; background:var(--card); }
+  .teclado { display:grid; grid-template-columns:repeat(3,90px); gap:12px; }
+  .teclado button { font-size:30px; padding:18px 0; background:var(--card); }
+  .pinv { font-size:40px; letter-spacing:12px; min-height:52px; }
+  .rodape { display:flex; gap:10px; }
+  .rodape button { flex:1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topo">
+    <div class="relogio" id="hora">--:--:--</div>
+    <div class="data"><div id="data"></div><div class="mut" id="empresa"></div></div>
+  </div>
+  <div class="cam">
+    <video id="video" autoplay muted playsinline></video>
+    <div class="guia" id="guia"></div>
+    <div class="aviso" id="aviso">Carregando…</div>
+  </div>
+  <div class="rodape">
+    <button class="sec" id="btPin">Usar PIN</button>
+    <button class="sec" id="btTela" style="flex:0 0 auto">⛶</button>
+  </div>
+</div>
+
+<div class="tela" id="tConfirma">
+  <div class="tipo" id="cTipo"></div>
+  <div class="nome" id="cNome"></div>
+  <div class="grande" id="cHora"></div>
+  <div class="barra"><i id="cBarra"></i></div>
+  <div class="rodape" style="width:min(480px,90vw)">
+    <button class="sec" id="cCancela">Não sou eu</button>
+    <button class="ok" id="cOk">Registrar</button>
+  </div>
+</div>
+
+<div class="tela" id="tOk">
+  <div style="font-size:64px">✅</div>
+  <div class="nome" id="oNome"></div>
+  <div class="grande" id="oHora"></div>
+  <div class="mut" id="oNsr"></div>
+  <img class="qr" id="oQr" alt="QR do comprovante">
+  <div class="mut">Aponte o celular para baixar o seu comprovante</div>
+</div>
+
+<div class="tela" id="tErro"><div style="font-size:56px">⚠️</div><div class="erro" id="eMsg"></div></div>
+
+<div class="tela" id="tNomes">
+  <div class="nome" style="font-size:30px">Quem é você?</div>
+  <div class="nomes" id="nLista"></div>
+  <button class="sec" data-fecha>Voltar</button>
+</div>
+
+<div class="tela" id="tPin">
+  <div class="nome" style="font-size:30px" id="pNome"></div>
+  <div class="mut">Digite seu PIN</div>
+  <div class="pinv" id="pVal"></div>
+  <div class="teclado" id="pTec"></div>
+  <button class="sec" data-fecha>Voltar</button>
+</div>
+
+<script src="/face.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var token = (location.hash.match(/k=([\w-]+)/) || [])[1];
+try { if (token) { localStorage.setItem('relogioToken', token); history.replaceState(null, '', location.pathname); } else token = localStorage.getItem('relogioToken'); } catch (e) {}
+var offset = 0, info = null, ocupado = false, falhas = 0, esperarSair = false, timer = null;
+
+function api(u, b) {
+  return fetch(u, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Relogio': token || '' }, body: b ? JSON.stringify(b) : undefined })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.erro || 'Erro'); e.status = r.status; throw e; } return j; }); });
+}
+function tela(id) { ['tConfirma', 'tOk', 'tErro', 'tNomes', 'tPin'].forEach(function (t) { $(t).classList.toggle('on', t === id); }); }
+function voltar() { clearTimeout(timer); tela(null); ocupado = false; }
+function erro(msg, ms) { tela('tErro'); $('eMsg').textContent = msg; clearTimeout(timer); timer = setTimeout(voltar, ms || 2500); }
+function bip(ok) {
+  try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = ok ? 880 : 220; o.connect(g); g.connect(c.destination); g.gain.value = .15; o.start(); o.stop(c.currentTime + (ok ? .15 : .35)); } catch (e) {}
+}
+
+// Relógio sincronizado com o servidor (a hora oficial é sempre a do servidor)
+function tique() {
+  var d = new Date(Date.now() + offset);
+  $('hora').textContent = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  $('data').textContent = d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: 'long' });
+}
+setInterval(tique, 1000);
+function sincronizar() {
+  var t0 = Date.now();
+  return api('/api/relogio/info').then(function (j) { info = j; offset = j.agora - (t0 + Date.now()) / 2; $('empresa').textContent = j.empresa; tique(); });
+}
+
+// Fluxo: identificou -> confirma (3 s, ou toque) -> registra -> comprovante
+var fotoAtual = null, ticketAtual = null;
+function confirmar(j) {
+  ticketAtual = j.ticket; falhas = 0; bip(true);
+  $('cNome').textContent = j.nome;
+  $('cTipo').textContent = j.quantidade % 2 === 0 ? 'Entrada' : 'Saída';
+  $('cHora').textContent = new Date(Date.now() + offset).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  tela('tConfirma');
+  var b = $('cBarra'); b.style.transition = 'none'; b.style.width = '100%';
+  requestAnimationFrame(function () { requestAnimationFrame(function () { b.style.transition = 'width 3s linear'; b.style.width = '0%'; }); });
+  clearTimeout(timer); timer = setTimeout(registrar, 3000);
+}
+function registrar() {
+  clearTimeout(timer);
+  var t = ticketAtual; ticketAtual = null; if (!t) return;
+  api('/api/relogio/registrar', { ticket: t, foto: fotoAtual }).then(function (r) {
+    $('oNome').textContent = r.nome; $('oHora').textContent = r.hora;
+    $('oNsr').textContent = 'NSR ' + String(r.nsr).padStart(9, '0') + ' · ' + r.data.split('-').reverse().join('/');
+    $('oQr').src = r.qr; tela('tOk'); esperarSair = true;
+    timer = setTimeout(voltar, 7000);
+  }).catch(function (e) { bip(false); esperarSair = true; erro(e.message, 4000); });
+}
+$('cOk').onclick = registrar;
+$('cCancela').onclick = function () { ticketAtual = null; esperarSair = true; voltar(); };
+$('tOk').onclick = voltar;
+
+// Leitura contínua da câmera
+var video = $('video');
+function ciclo() {
+  if (ocupado || !video.videoWidth) return setTimeout(ciclo, 300);
+  Face.ler(video).then(function (r) {
+    $('guia').classList.toggle('vendo', !!r);
+    if (!r) { esperarSair = false; $('aviso').textContent = 'Olhe para a câmera'; return; }
+    if (esperarSair) { $('aviso').textContent = 'Próximo, por favor'; return; }
+    if (r.tamanho < 0.22) { $('aviso').textContent = 'Chegue mais perto'; return; }
+    ocupado = true; fotoAtual = Face.foto(video);
+    $('aviso').textContent = 'Reconhecendo…';
+    return api('/api/relogio/identificar', { descritor: r.descritor }).then(confirmar).catch(function (e) {
+      bip(false); falhas++;
+      if (e.status === 403) return erro(e.message, 600000);
+      esperarSair = falhas >= 3;
+      erro(falhas >= 3 ? 'Não reconhecido. Use o PIN.' : 'Não reconhecido. Tente de novo.', 1800);
+    });
+  }).catch(function () {}).then(function () { setTimeout(ciclo, 250); });
+}
+
+// PIN (alternativa ao rosto)
+var pinColab = null, pin = '';
+$('btPin').onclick = function () {
+  if (!info) return;
+  ocupado = true; fotoAtual = video.videoWidth ? Face.foto(video) : null;
+  var l = $('nLista'); l.innerHTML = '';
+  info.colaboradores.filter(function (c) { return c.temPin; }).forEach(function (c) {
+    var b = document.createElement('button'); b.textContent = c.nome;
+    b.onclick = function () { pinColab = c; pin = ''; $('pNome').textContent = c.nome; $('pVal').textContent = ''; tela('tPin'); };
+    l.appendChild(b);
+  });
+  if (!l.children.length) l.innerHTML = '<div class="mut">Nenhum colaborador com PIN cadastrado.</div>';
+  tela('tNomes'); clearTimeout(timer); timer = setTimeout(voltar, 30000);
+};
+'1 2 3 4 5 6 7 8 9 ⌫ 0 OK'.split(' ').forEach(function (k) {
+  var b = document.createElement('button'); b.textContent = k;
+  b.onclick = function () {
+    clearTimeout(timer); timer = setTimeout(voltar, 30000);
+    if (k === '⌫') pin = pin.slice(0, -1);
+    else if (k === 'OK') {
+      if (pin.length < 4) return;
+      if (video.videoWidth) fotoAtual = Face.foto(video);
+      return api('/api/relogio/pin', { id: pinColab.id, pin: pin }).then(confirmar).catch(function (e) { bip(false); pin = ''; $('pVal').textContent = ''; erro(e.message, 2500); });
+    } else if (pin.length < 6) pin += k;
+    $('pVal').textContent = pin.replace(/./g, '•');
+  };
+  $('pTec').appendChild(b);
+});
+document.querySelectorAll('[data-fecha]').forEach(function (b) { b.onclick = voltar; });
+
+// Tela cheia e tela sempre ligada
+$('btTela').onclick = function () { var d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); };
+function manterLigada() { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
+document.addEventListener('visibilitychange', function () { if (!document.hidden) manterLigada(); });
+
+// Início
+if (!token) { $('aviso').textContent = 'Relógio não autorizado. Abra o link de ativação gerado no painel (aba Relógio).'; }
+else {
+  sincronizar().then(function () {
+    setInterval(sincronizar, 10 * 60000); manterLigada();
+    $('aviso').textContent = 'Preparando câmera…';
+    return Face.camera(video);
+  }).then(function () { $('aviso').textContent = 'Carregando reconhecimento facial…'; return Face.carregar(); })
+    .then(function () { $('aviso').textContent = 'Olhe para a câmera'; ciclo(); })
+    .catch(function (e) { $('aviso').textContent = e.message; });
+}
+</script>
+</body>
+</html>
