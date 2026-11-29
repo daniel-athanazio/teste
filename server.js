@@ -1,5 +1,5 @@
-// Painel de Anúncios — servidor local
-// Roda no computador, serve o player para a TV e recebe arquivos do celular na mesma rede.
+// Painel de Anúncios — servidor
+// Pode rodar num computador da loja (rede local) ou num servidor na nuvem (acesso pela internet).
 const express = require('express');
 const multer = require('multer');
 const QRCode = require('qrcode');
@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const seg = require('./seguranca');
 
 const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -27,14 +28,19 @@ function writeJson(file, data) {
 }
 
 const config = readJson(CONFIG_FILE, {});
-if (!config.token) {
-  config.token = crypto.randomBytes(6).toString('hex');
-  config.defaultImageSeconds = 10;
-  writeJson(CONFIG_FILE, config);
-}
+if (!config.token || config.token.length < 20) config.token = crypto.randomBytes(16).toString('base64url'); // link de envio pelo celular
+if (!config.segredo) config.segredo = crypto.randomBytes(32).toString('hex');   // assina as sessões
+if (!config.defaultImageSeconds) config.defaultImageSeconds = 10;
+const saveConfig = () => writeJson(CONFIG_FILE, config);
+saveConfig();
 
 let ads = readJson(DB_FILE, []);
 const saveAds = () => writeJson(DB_FILE, ads);
+
+// ---------- módulos ----------
+const sessoes = seg.sessoes(config);
+const licenca = require('./licenca')({ DATA_DIR });
+const telas = require('./telas')({ DATA_DIR, config, saveConfig });
 
 // ---------- utilidades ----------
 function lanIp() {
@@ -45,22 +51,30 @@ function lanIp() {
       if (n.family === 'IPv4' && !n.internal) candidates.push(n.address);
     }
   }
-  // prefere faixas de rede doméstica comuns
   return candidates.find(a => /^192\.168\./.test(a)) ||
          candidates.find(a => /^10\./.test(a)) ||
          candidates.find(a => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) ||
          candidates[0] || 'localhost';
 }
-const baseUrl = () => `http://${lanIp()}:${PORT}`;
+// Endereço usado nos QR codes e mostrado no painel: o público (nuvem/domínio) ou o da rede local
+const baseUrl = () => (config.urlPublica || process.env.PUBLIC_URL || `http://${lanIp()}:${PORT}`).replace(/\/$/, '');
 
-function isLocal(req) {
-  const ip = req.socket.remoteAddress || '';
-  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+// ---------- controle de acesso ----------
+const tokenTela = req => req.get('x-tela') || seg.lerCookie(req, 'tela') || req.query.t;
+const tokenEnvio = req => req.get('x-token') || req.query.k;
+
+function exigeAdmin(req, res, next) {
+  if (sessoes.valida(req)) return next();
+  res.status(401).json({ erro: 'Sessão expirada. Faça login novamente.', login: true });
 }
-function requireToken(req, res, next) {
-  const t = req.get('x-token') || req.query.k || (req.body && req.body.k);
-  if (isLocal(req) || t === config.token) return next();
-  res.status(401).json({ erro: 'Código de acesso inválido. Escaneie o QR code novamente.' });
+// painel logado OU link de envio pelo celular (só pode enviar anúncios)
+function exigeEnvio(req, res, next) {
+  if (sessoes.valida(req) || seg.igual(tokenEnvio(req), config.token)) return next();
+  res.status(401).json({ erro: 'Link de envio inválido. Escaneie o QR code novamente.' });
+}
+function exigeLicenca(req, res, next) {
+  if (licenca.valida()) return next();
+  res.status(402).json({ erro: licenca.estado().motivo || 'Licença inválida', licenca: false });
 }
 
 // Ativo agora? (respeita data/hora de início e fim, e o liga/desliga)
@@ -70,6 +84,8 @@ function isActive(ad, now = Date.now()) {
   if (ad.fim && new Date(ad.fim).getTime() < now) return false;
   return true;
 }
+// Exibe nesta tela? (lista vazia = todas as telas)
+const paraTela = (ad, telaId) => !ad.telas || !ad.telas.length || ad.telas.includes(telaId);
 
 const COR = /^#[0-9a-fA-F]{6}$/;
 
@@ -82,6 +98,13 @@ function sanitizeFields(body, ad) {
     ad.duracao = Number.isFinite(d) && d > 0 ? Math.min(d, 3600) : 0; // 0 = vídeo inteiro / padrão
   }
   if (body.ativo !== undefined) ad.ativo = body.ativo === true || body.ativo === 'true' || body.ativo === 'on';
+  // em quais telas aparece ([] = todas)
+  if (body.telas !== undefined) {
+    let t = body.telas;
+    if (typeof t === 'string') { try { t = JSON.parse(t || '[]'); } catch { t = []; } }
+    const validas = new Set(telas.ids());
+    ad.telas = Array.isArray(t) ? [...new Set(t.map(String))].filter(id => validas.has(id)) : [];
+  }
   // anúncios de texto
   if (body.texto !== undefined) ad.texto = String(body.texto).slice(0, 1000);
   if (body.corFundo !== undefined && COR.test(body.corFundo)) ad.corFundo = body.corFundo;
@@ -102,7 +125,7 @@ const upload = multer({
     destination: MEDIA_DIR,
     filename: (req, file, cb) => {
       const ext = (path.extname(file.originalname) || '').toLowerCase().replace(/[^.a-z0-9]/g, '');
-      cb(null, Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext);
+      cb(null, Date.now() + '-' + crypto.randomBytes(12).toString('hex') + ext);
     },
   }),
   limits: { fileSize: 1024 * 1024 * 1024 }, // 1 GB por arquivo
@@ -111,49 +134,153 @@ const upload = multer({
 
 // ---------- app ----------
 const app = express();
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/media', express.static(MEDIA_DIR, { maxAge: '7d' }));
+// atrás de um proxy HTTPS (nuvem): usa o IP real do visitante e marca cookies como Secure
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'SAMEORIGIN' });
+  next();
+});
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
-app.get('/', (req, res) => res.redirect(isLocal(req) ? '/admin.html' : '/tv.html'));
+// Arquivos de mídia: só para o painel logado ou para telas cadastradas
+app.use('/media', (req, res, next) => {
+  if (sessoes.valida(req) || telas.autenticar(tokenTela(req))) return next();
+  res.status(401).end();
+}, express.static(MEDIA_DIR, { maxAge: '7d' }));
+
+app.get('/', (req, res) => res.redirect('/admin.html'));
 app.get('/tv', (req, res) => res.redirect('/tv.html'));
 app.get('/admin', (req, res) => res.redirect('/admin.html'));
-app.get('/enviar', (req, res) => res.redirect('/upload.html?k=' + encodeURIComponent(req.query.k || '')));
 
-// Informações e QR codes para o painel (só no próprio computador ou com token)
-app.get('/api/info', requireToken, async (req, res) => {
+// ===== login e configuração inicial =====
+app.get('/api/sessao', (req, res) => {
+  const l = licenca.estado();
+  res.json({ configurado: !!config.senhaHash, logado: sessoes.valida(req), licencaValida: l.valida, semConfigLicenca: l.semConfig });
+});
+
+// Primeira configuração: exige uma chave de licença válida + cria a senha
+app.post('/api/configurar', seg.limite(10, 15 * 60 * 1000), async (req, res) => {
+  if (config.senhaHash) return res.status(400).json({ erro: 'O sistema já foi configurado. Faça login.' });
+  const { chave, senha } = req.body || {};
+  if (!senha || String(senha).length < 8) return res.status(400).json({ erro: 'A senha precisa ter pelo menos 8 caracteres.' });
+  try { await licenca.ativar(chave); } catch (e) { return res.status(400).json({ erro: e.message }); }
+  config.senhaHash = seg.hashSenha(senha); saveConfig();
+  sessoes.criar(req, res);
+  res.json({ ok: true });
+});
+
+app.post('/api/login', seg.limite(8, 15 * 60 * 1000), (req, res) => {
+  if (!config.senhaHash) return res.status(400).json({ erro: 'Sistema ainda não configurado.' });
+  if (!seg.confereSenha((req.body || {}).senha, config.senhaHash)) return res.status(401).json({ erro: 'Senha incorreta.' });
+  sessoes.criar(req, res);
+  res.json({ ok: true });
+});
+app.post('/api/logout', (req, res) => { sessoes.encerrar(req, res); res.json({ ok: true }); });
+
+app.put('/api/senha', exigeAdmin, seg.limite(8, 15 * 60 * 1000), (req, res) => {
+  const { atual, nova } = req.body || {};
+  if (!seg.confereSenha(atual, config.senhaHash)) return res.status(400).json({ erro: 'Senha atual incorreta.' });
+  if (!nova || String(nova).length < 8) return res.status(400).json({ erro: 'A nova senha precisa ter pelo menos 8 caracteres.' });
+  config.senhaHash = seg.hashSenha(nova);
+  config.versaoSessao = (config.versaoSessao || 0) + 1; // desconecta as outras sessões
+  saveConfig();
+  sessoes.criar(req, res);
+  res.json({ ok: true });
+});
+
+// ===== licença =====
+app.get('/api/licenca', exigeAdmin, (req, res) => res.json({ ...licenca.estado(), telasEmUso: telas.total() }));
+app.post('/api/licenca', exigeAdmin, async (req, res) => {
+  try { res.json(await licenca.ativar((req.body || {}).chave)); } catch (e) { res.status(400).json({ erro: e.message }); }
+});
+app.post('/api/licenca/renovar', exigeAdmin, async (req, res) => res.json(await licenca.renovar()));
+
+// ===== informações do painel =====
+app.get('/api/info', exigeAdmin, async (req, res) => {
   const uploadUrl = `${baseUrl()}/upload.html?k=${config.token}`;
   const tvUrl = `${baseUrl()}/tv`;
-  const adminUrl = `${baseUrl()}/admin.html?k=${config.token}`;
+  const adminUrl = `${baseUrl()}/admin.html`;
   res.json({
     uploadUrl, tvUrl, adminUrl,
-    token: config.token,
+    urlPublica: config.urlPublica || '', urlPublicaEnv: process.env.PUBLIC_URL || '',
     defaultImageSeconds: config.defaultImageSeconds,
+    alertas: config.alertas,
     qrUpload: await QRCode.toDataURL(uploadUrl, { margin: 1, width: 320 }),
     qrAdmin: await QRCode.toDataURL(adminUrl, { margin: 1, width: 320 }),
   });
 });
 
-app.put('/api/config', requireToken, (req, res) => {
-  const d = Number(req.body.defaultImageSeconds);
+app.put('/api/config', exigeAdmin, (req, res) => {
+  const b = req.body || {};
+  const d = Number(b.defaultImageSeconds);
   if (Number.isFinite(d) && d > 0) config.defaultImageSeconds = Math.min(d, 3600);
-  writeJson(CONFIG_FILE, config);
-  res.json({ ok: true, defaultImageSeconds: config.defaultImageSeconds });
+  if (b.urlPublica !== undefined) {
+    const u = String(b.urlPublica).trim().replace(/\/$/, '');
+    if (u && !/^https?:\/\/[^\s/]+$/.test(u)) return res.status(400).json({ erro: 'Endereço inválido. Ex.: https://anuncios.minhaloja.com.br' });
+    config.urlPublica = u;
+  }
+  saveConfig();
+  res.json({ ok: true });
+});
+// gera um novo link/QR de envio (o antigo para de funcionar)
+app.post('/api/config/novo-link', exigeAdmin, (req, res) => {
+  config.token = crypto.randomBytes(16).toString('base64url'); saveConfig(); res.json({ ok: true });
 });
 
-// Lista completa (painel)
-app.get('/api/anuncios', requireToken, (req, res) => {
+// ===== telas =====
+// A TV pede um código para ser cadastrada
+app.post('/api/telas/parear', seg.limite(20, 60 * 60 * 1000), (req, res) => res.json(telas.iniciarPareamento(req)));
+app.get('/api/telas/parear/:id', seg.limite(1500, 60 * 60 * 1000), (req, res) => {
+  const r = telas.statusPareamento(req.params.id, req.query.s);
+  if (r.status === 'aprovado') seg.setCookie(req, res, 'tela', r.token, 400 * 24 * 3600);
+  res.json(r);
+});
+app.post('/api/telas/aprovar', exigeAdmin, (req, res) => {
+  try { res.json(telas.aprovar(req.body.codigo, req.body.nome, licenca.maxTelas())); }
+  catch (e) { res.status(400).json({ erro: e.message }); }
+});
+app.get('/api/telas', exigeAdmin, (req, res) => {
+  const titulo = id => { const a = ads.find(x => x.id === id); return a ? a.titulo : ({ clima: 'Previsão do tempo', noticia: 'Notícias' }[id] || null); };
+  res.json({
+    telas: telas.lista().map(t => ({ ...t, exibindoTitulo: titulo(t.exibindo) })),
+    alertas: telas.alertas(), horario: config.alertas, maxTelas: licenca.maxTelas(),
+  });
+});
+app.get('/api/telas/nomes', exigeEnvio, (req, res) => res.json(telas.nomes()));
+app.put('/api/telas/horario', exigeAdmin, (req, res) => { telas.setHorario(req.body || {}); res.json(config.alertas); });
+app.put('/api/telas/:id', exigeAdmin, (req, res) => {
+  try { res.json(telas.atualizar(req.params.id, req.body || {})); } catch (e) { res.status(404).json({ erro: e.message }); }
+});
+app.delete('/api/telas/:id', exigeAdmin, (req, res) => {
+  telas.remover(req.params.id);
+  for (const a of ads) if (a.telas && a.telas.includes(req.params.id)) a.telas = a.telas.filter(x => x !== req.params.id);
+  saveAds();
+  res.json({ ok: true });
+});
+
+// ===== anúncios =====
+app.get('/api/anuncios', exigeAdmin, (req, res) => {
   const now = Date.now();
   res.json(ads.map(a => ({ ...a, ativoAgora: isActive(a, now) })));
 });
 
-// Playlist pública para a TV: só o que está ativo agora
+// Playlist da TV: só para telas cadastradas e com licença válida
 app.get('/api/playlist', (req, res) => {
-  const now = Date.now();
   res.set('Cache-Control', 'no-store');
+  const tela = telas.autenticar(tokenTela(req));
+  if (!tela) return res.status(401).json({ erro: 'Tela não cadastrada', parear: true });
+  telas.registrarContato(tela, req, req.query.exibindo);
+  if (!licenca.valida()) return res.status(402).json({ erro: licenca.estado().motivo, licenca: false });
+  if (!telas.dentroDoLimite(tela, licenca.maxTelas())) {
+    return res.status(402).json({ erro: 'Esta tela passou do limite de telas da licença.', licenca: false });
+  }
+  const now = Date.now();
   res.json({
     geradoEm: now,
-    itens: ads.filter(a => isActive(a, now)).map(a => ({
+    tela: { id: tela.id, nome: tela.nome },
+    itens: ads.filter(a => isActive(a, now) && paraTela(a, tela.id)).map(a => ({
       id: a.id,
       tipo: a.tipo,
       url: a.arquivo ? '/media/' + a.arquivo : null,
@@ -167,7 +294,7 @@ app.get('/api/playlist', (req, res) => {
   });
 });
 
-app.post('/api/anuncios', requireToken, upload.array('arquivos', 50), (req, res) => {
+app.post('/api/anuncios', exigeEnvio, exigeLicenca, upload.array('arquivos', 50), (req, res) => {
   if (!req.files || !req.files.length) {
     return res.status(400).json({ erro: 'Nenhum arquivo de imagem ou vídeo válido foi recebido.' });
   }
@@ -182,6 +309,7 @@ app.post('/api/anuncios', requireToken, upload.array('arquivos', 50), (req, res)
       inicio: null,
       fim: null,
       duracao: 0,
+      telas: [],
       ativo: true,
       criadoEm: Date.now(),
     });
@@ -196,10 +324,10 @@ app.post('/api/anuncios', requireToken, upload.array('arquivos', 50), (req, res)
 });
 
 // Anúncio só de texto
-app.post('/api/anuncios/texto', requireToken, (req, res) => {
+app.post('/api/anuncios/texto', exigeEnvio, exigeLicenca, (req, res) => {
   const ad = sanitizeFields(req.body, {
     id: crypto.randomUUID(), titulo: '', tipo: 'texto', texto: '',
-    corFundo: '#1e3a8a', corTexto: '#ffffff', tamanho: 'M',
+    corFundo: '#1e3a8a', corTexto: '#ffffff', tamanho: 'M', telas: [],
     inicio: null, fim: null, duracao: 0, ativo: true, criadoEm: Date.now(),
   });
   if (!ad.texto.trim()) return res.status(400).json({ erro: 'Escreva o texto do anúncio.' });
@@ -211,7 +339,7 @@ app.post('/api/anuncios/texto', requireToken, (req, res) => {
   res.json({ ok: true, criados: 1 });
 });
 
-app.put('/api/anuncios/:id', requireToken, (req, res) => {
+app.put('/api/anuncios/:id', exigeAdmin, (req, res) => {
   const ad = ads.find(a => a.id === req.params.id);
   if (!ad) return res.status(404).json({ erro: 'Anúncio não encontrado' });
   sanitizeFields(req.body, ad);
@@ -221,7 +349,7 @@ app.put('/api/anuncios/:id', requireToken, (req, res) => {
 });
 
 // Reordenar: recebe a lista de ids na nova ordem
-app.post('/api/ordem', requireToken, (req, res) => {
+app.post('/api/ordem', exigeAdmin, (req, res) => {
   const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
   const pos = new Map(ids.map((id, i) => [id, i]));
   ads.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
@@ -229,53 +357,51 @@ app.post('/api/ordem', requireToken, (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/anuncios/:id', requireToken, (req, res) => {
+app.delete('/api/anuncios/:id', exigeAdmin, (req, res) => {
   const i = ads.findIndex(a => a.id === req.params.id);
   if (i < 0) return res.status(404).json({ erro: 'Anúncio não encontrado' });
   const [ad] = ads.splice(i, 1);
   saveAds();
-  if (ad.arquivo) fs.unlink(path.join(MEDIA_DIR, ad.arquivo), () => {});
+  if (ad.arquivo) fs.unlink(path.join(MEDIA_DIR, path.basename(ad.arquivo)), () => {});
   res.json({ ok: true });
 });
 
 // ---------- redes sociais ----------
 const social = require('./social')({
-  config, saveConfig: () => writeJson(CONFIG_FILE, config), MEDIA_DIR,
+  config, saveConfig, MEDIA_DIR,
   hasExternal: id => ads.some(a => a.externalId === id),
-  addAd: ad => { ads.push(ad); saveAds(); },
+  addAd: ad => { ad.telas = []; ads.push(ad); saveAds(); },
 });
 
-app.get('/api/social', requireToken, (req, res) => res.json(social.publicState()));
-app.put('/api/social', requireToken, (req, res) => { social.update(req.body || {}); res.json(social.publicState()); });
-app.post('/api/social/sincronizar', requireToken, async (req, res) => {
+app.get('/api/social', exigeAdmin, (req, res) => res.json(social.publicState()));
+app.put('/api/social', exigeAdmin, (req, res) => { social.update(req.body || {}); res.json(social.publicState()); });
+app.post('/api/social/sincronizar', exigeAdmin, async (req, res) => {
   await social.sync();
   res.json(social.publicState());
 });
 
 // ---------- previsão do tempo e notícias ----------
-const info = require('./info')({ config, saveConfig: () => writeJson(CONFIG_FILE, config) });
+const info = require('./info')({ config, saveConfig });
 
-app.get('/api/informativos', requireToken, (req, res) => res.json(info.publicState()));
-app.put('/api/informativos', requireToken, async (req, res) => {
+app.get('/api/informativos', exigeAdmin, (req, res) => res.json(info.publicState()));
+app.put('/api/informativos', exigeAdmin, async (req, res) => {
   try { await info.update(req.body || {}); res.json(info.publicState()); }
   catch (e) { res.status(400).json({ erro: e.message }); }
 });
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ erro: err.message || 'Erro interno' });
+  res.status(500).json({ erro: 'Erro interno' });
 });
 
 app.listen(PORT, '0.0.0.0', () => {
   const b = baseUrl();
   console.log('\n=== Painel de Anúncios rodando ===');
-  console.log(`Painel (neste computador):  http://localhost:${PORT}/admin`);
-  console.log(`Abra na Smart TV / TV Box:  ${b}/tv`);
-  console.log(`Enviar pelo celular:        ${b}/upload.html?k=${config.token}`);
+  console.log(`Painel:              ${b}/admin   (neste computador: http://localhost:${PORT}/admin)`);
+  console.log(`Abra nas TVs:        ${b}/tv`);
+  if (!config.senhaHash) console.log('Primeiro acesso: abra o painel e informe a chave de licença e uma senha.');
   console.log('Deixe esta janela aberta enquanto usar o painel.\n');
-  QRCode.toString(`${b}/upload.html?k=${config.token}`, { type: 'terminal', small: true })
-    .then(q => console.log('QR code para enviar pelo celular:\n' + q))
-    .catch(() => {});
+  licenca.start();
   social.start();
   info.start();
 });

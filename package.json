@@ -1,12 +1,14 @@
 {
   "name": "painel-anuncios",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Painel de anúncios em vídeo e imagem para Smart TV / TV Box, com envio pelo celular via QR code",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "redefinir-senha": "node redefinir-senha.js"
   },
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "private": true,
   "dependencies": {
     "express": "^4.21.2",
     "multer": "^2.5.0",

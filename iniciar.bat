@@ -7,6 +7,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist licenca-config.json (
+  echo AVISO: arquivo licenca-config.json nao encontrado. Peca ao fornecedor do sistema.
+)
 if not exist node_modules (
   echo Instalando dependencias, aguarde...
   call npm install --omit=dev

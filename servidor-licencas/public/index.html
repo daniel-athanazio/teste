@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licenças — Painel de Anúncios</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --tx:#1d2330; --mut:#6b7280; --pri:#7c3aed; --ok:#16a34a; --bad:#dc2626; --warn:#d97706; --bd:#e5e7eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1b2028; --tx:#e7e9ee; --mut:#9aa3b2; --bd:#2b323d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--tx); }
+  header { background:var(--pri); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:19px; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 12px; font-size:17px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:8px 0 4px; }
+  input { font:inherit; width:100%; padding:9px; border:1px solid var(--bd); border-radius:8px; background:var(--bg); color:var(--tx); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; } .row > * { flex:1 1 150px; }
+  button { font:inherit; padding:9px 14px; border:0; border-radius:8px; background:var(--pri); color:#fff; cursor:pointer; }
+  button.sec { background:transparent; color:var(--tx); border:1px solid var(--bd); }
+  button.del { background:var(--bad); }
+  button.mini { padding:4px 8px; font-size:13px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-top:1px solid var(--bd); vertical-align:top; font-size:14px; }
+  th { color:var(--mut); font-weight:600; border-top:0; }
+  code { font-size:13px; user-select:all; }
+  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; color:#fff; }
+  .ok { background:var(--ok); } .bad { background:var(--bad); } .warn { background:var(--warn); } .cin { background:#6b7280; }
+  .mut { color:var(--mut); font-size:13px; }
+  .acts { display:flex; flex-wrap:wrap; gap:4px; }
+  .scroll { overflow-x:auto; }
+  #login { max-width:380px; margin:60px auto; }
+  .erro { color:var(--bad); margin-top:8px; }
+</style>
+</head>
+<body>
+<header><h1>🔑 Servidor de Licenças</h1><button class="sec" id="sair" style="color:#fff;border-color:#fff8" hidden>Sair</button></header>
+
+<div id="login" class="card" hidden>
+  <h2 id="loginTitulo">Entrar</h2>
+  <div id="codigoBox" hidden><label>Código de instalação (variável SETUP_CODE do servidor)</label><input id="codigo" type="password"></div>
+  <label>Senha</label><input id="senha" type="password" autocomplete="current-password">
+  <div id="confBox" hidden><label>Confirmar senha</label><input id="senha2" type="password"></div>
+  <button id="entrar" style="width:100%;margin-top:14px">Entrar</button>
+  <div class="erro" id="loginErro"></div>
+</div>
+
+<main id="app" hidden>
+  <div class="card">
+    <h2>Nova licença</h2>
+    <div class="row">
+      <div><label>Cliente</label><input id="nCliente" placeholder="Ex.: Padaria Pão Quente"></div>
+      <div><label>Contato</label><input id="nContato" placeholder="Telefone ou e-mail"></div>
+      <div><label>Válida até</label><input id="nValido" type="date"></div>
+      <div style="flex:0 1 110px"><label>Máx. de telas</label><input id="nTelas" type="number" min="1" value="3"></div>
+      <div style="flex:0 0 auto"><button id="criar">Gerar chave</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Licenças <span class="mut" id="resumo"></span></h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Cliente</th><th>Chave</th><th>Situação</th><th>Válida até</th><th>Telas</th><th>Instalação</th><th>Último contato</th><th>Ações</th></tr></thead>
+      <tbody id="lista"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>Arquivo para o app do cliente</h2>
+    <p>Baixe o arquivo <b>licenca-config.json</b> e coloque-o na pasta do Painel de Anúncios antes de entregar ao cliente.
+      Ele contém o endereço deste servidor (<code id="srv"></code>) e a chave pública que confere as licenças.</p>
+    <p class="mut">O app funciona por até <b id="carencia"></b> dias sem conseguir falar com este servidor (por exemplo, sem internet). Depois disso, a exibição para até a licença ser renovada.</p>
+    <a href="/api/licenca-config.json"><button>Baixar licenca-config.json</button></a>
+  </div>
+</main>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var modoConfig = false;
+function api(m, u, b) {
+  return fetch(u, { method: m, headers: b ? { 'Content-Type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined })
+    .then(function (r) { return r.json().then(function (j) { if (r.status === 401) { mostrarLogin(); } if (!r.ok) throw new Error(j.erro || 'Erro'); return j; }); });
+}
+function br(d) { return d ? d.split('-').reverse().join('/') : ''; }
+function dataHora(s) { return s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'; }
+function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+
+function mostrarLogin() { $('app').hidden = true; $('sair').hidden = true; $('login').hidden = false; }
+function iniciar() {
+  api('GET', '/api/sessao').then(function (s) {
+    if (s.logado) { $('login').hidden = true; $('app').hidden = false; $('sair').hidden = false; carregar(); return; }
+    modoConfig = !s.configurado;
+    $('loginTitulo').textContent = modoConfig ? 'Criar senha do painel' : 'Entrar';
+    $('confBox').hidden = $('codigoBox').hidden = !modoConfig;
+    $('entrar').textContent = modoConfig ? 'Criar senha' : 'Entrar';
+    mostrarLogin();
+  });
+}
+$('entrar').onclick = function () {
+  $('loginErro').textContent = '';
+  if (modoConfig && $('senha').value !== $('senha2').value) { $('loginErro').textContent = 'As senhas não conferem'; return; }
+  api('POST', modoConfig ? '/api/configurar' : '/api/login', { senha: $('senha').value, codigo: $('codigo').value })
+    .then(function () { $('senha').value = ''; iniciar(); }).catch(function (e) { $('loginErro').textContent = e.message; });
+};
+$('senha').onkeydown = function (e) { if (e.key === 'Enter' && !modoConfig) $('entrar').click(); };
+$('sair').onclick = function () { api('POST', '/api/logout').then(iniciar); };
+
+function carregar() {
+  api('GET', '/api/chaves').then(function (d) {
+    $('srv').textContent = d.servidor; $('carencia').textContent = d.carenciaDias;
+    var ativas = d.chaves.filter(function (k) { return k.ativa && !k.vencida; }).length;
+    $('resumo').textContent = '(' + d.chaves.length + ' no total · ' + ativas + ' válidas)';
+    var tb = $('lista'); tb.innerHTML = '';
+    if (!d.chaves.length) tb.innerHTML = '<tr><td colspan="8" class="mut">Nenhuma licença ainda.</td></tr>';
+    d.chaves.slice().reverse().forEach(function (k) {
+      var sit = !k.ativa ? '<span class="tag bad">Bloqueada</span>' : k.vencida ? '<span class="tag bad">Vencida</span>'
+        : !k.instalacao ? '<span class="tag cin">Não ativada</span>' : '<span class="tag ok">Ativa</span>';
+      var dias = Math.ceil((new Date(k.validoAte + 'T23:59:59') - Date.now()) / 864e5);
+      if (k.ativa && !k.vencida && dias <= 7) sit += ' <span class="tag warn">vence em ' + dias + 'd</span>';
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td><b>' + esc(k.cliente) + '</b><div class="mut">' + esc(k.contato) + '</div></td>' +
+        '<td><code>' + esc(k.chave) + '</code></td><td>' + sit + '</td>' +
+        '<td><input type="date" class="v" value="' + esc(k.validoAte) + '" style="width:150px"></td>' +
+        '<td><input type="number" class="t" min="1" value="' + k.maxTelas + '" style="width:70px"></td>' +
+        '<td>' + (k.instalacao ? esc(k.nomeMaquina || 'sem nome') + '<div class="mut">desde ' + dataHora(k.ativadaEm) + '</div>' : '<span class="mut">—</span>') + '</td>' +
+        '<td>' + dataHora(k.ultimoContato) + (k.ultimoIp ? '<div class="mut">' + esc(k.ultimoIp) + (k.versao ? ' · v' + esc(k.versao) : '') + '</div>' : '') + '</td>' +
+        '<td><div class="acts">' +
+          '<button class="mini salvar">Salvar</button>' +
+          '<button class="mini sec m30">+30 dias</button><button class="mini sec m365">+1 ano</button>' +
+          '<button class="mini sec bloq">' + (k.ativa ? 'Bloquear' : 'Desbloquear') + '</button>' +
+          (k.instalacao ? '<button class="mini sec lib" title="Permite ativar a chave em outro computador">Liberar instalação</button>' : '') +
+          '<button class="mini del exc">Excluir</button></div></td>';
+      var put = function (b) { api('PUT', '/api/chaves/' + encodeURIComponent(k.chave), b).then(carregar).catch(function (e) { alert(e.message); }); };
+      tr.querySelector('.salvar').onclick = function () { put({ validoAte: tr.querySelector('.v').value, maxTelas: tr.querySelector('.t').value }); };
+      tr.querySelector('.m30').onclick = function () { put({ estenderDias: 30 }); };
+      tr.querySelector('.m365').onclick = function () { put({ estenderDias: 365 }); };
+      tr.querySelector('.bloq').onclick = function () { put({ ativa: !k.ativa }); };
+      if (tr.querySelector('.lib')) tr.querySelector('.lib').onclick = function () { if (confirm('Liberar a chave para ser ativada em outra instalação?')) put({ liberarInstalacao: true }); };
+      tr.querySelector('.exc').onclick = function () { if (confirm('Excluir a licença de ' + k.cliente + '? O app dela para em até 6 horas.')) api('DELETE', '/api/chaves/' + encodeURIComponent(k.chave)).then(carregar); };
+      tb.appendChild(tr);
+    });
+  });
+}
+$('nValido').value = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+$('criar').onclick = function () {
+  api('POST', '/api/chaves', { cliente: $('nCliente').value, contato: $('nContato').value, validoAte: $('nValido').value, maxTelas: $('nTelas').value })
+    .then(function (k) { $('nCliente').value = ''; $('nContato').value = ''; carregar(); prompt('Chave gerada — envie ao cliente:', k.chave); })
+    .catch(function (e) { alert(e.message); });
+};
+iniciar();
+setInterval(function () { if (!$('app').hidden && !$('lista').contains(document.activeElement)) carregar(); }, 60000);
+</script>
+</body>
+</html>

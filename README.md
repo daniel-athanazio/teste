@@ -1,51 +1,128 @@
 # 📺 Painel de Anúncios
 
-Aplicação para exibir **anúncios em imagem e vídeo** no navegador de uma **Smart TV ou TV Box**.
-Fica instalada em um computador da loja/escritório, e os anúncios podem ser enviados **pelo celular**
-escaneando um **QR code** (celular e computador na mesma rede Wi-Fi).
+Sistema para exibir **anúncios em imagem, vídeo e texto** no navegador de **Smart TVs, TV Boxes e monitores**.
+Pode ser instalado num **computador central da loja** (rede local) ou num **servidor na nuvem** (TVs em qualquer lugar,
+pela internet). Os anúncios podem ser enviados pelo painel ou **pelo celular**, escaneando um **QR code**.
 
 ## Recursos
-- Imagens (JPG, PNG, GIF, WebP) e vídeos (MP4, WebM, MOV)
-- **Anúncios de texto**, com cor de fundo, cor da letra e tamanho (a letra diminui sozinha para caber na tela)
-- **Previsão do tempo e notícias** intercaladas com os anúncios (tempo → notícia → tempo…)
-- **Posts do Instagram e do Facebook** entram sozinhos na TV, com a legenda e o selo da rede social
-- **Data/hora de início e fim** de cada anúncio (agendamento automático)
-- **Duração na tela** por anúncio (imagens usam um tempo padrão; vídeos tocam inteiros se a duração ficar vazia)
-- Pausar/ativar, editar, reordenar e excluir anúncios
-- QR code para **enviar** pelo celular e QR code para **gerenciar** pelo celular
-- Player da TV em tela cheia, com transição suave, que se atualiza sozinho a cada 20 s
-- Compatível com navegadores antigos de TV (sem frameworks), sem internet: tudo roda na rede local
-- Envio protegido por um código de acesso (vai embutido no QR code)
+- Imagens (JPG, PNG, GIF, WebP), vídeos (MP4, WebM, MOV) e **anúncios de texto**
+- **Telas identificadas**: cada TV é cadastrada com um nome (ex.: “TV do caixa”, “TV Box vitrine”)
+- **Anúncio em todas as telas ou só em algumas** (ex.: só na TV X, ou na TV X e na TV Z)
+- **Alerta de tela offline** no painel, com horário de monitoramento configurável
+- **Licença com ativação online**, renovada automaticamente no servidor de licenças do fornecedor
+- **Senha de acesso** ao painel
+- **Previsão do tempo e notícias** intercaladas com os anúncios
+- **Posts do Instagram e do Facebook** entram sozinhos na TV
+- **Data/hora de início e fim** e **duração na tela** de cada anúncio
+- Player compatível com navegadores antigos de TV, com transição suave
 
-## Instalação (Windows)
+---
+
+## Como funciona a segurança
+
+| O quê | Como é protegido |
+|---|---|
+| **Painel** | Senha (mínimo 8 caracteres). Bloqueia por 15 min após 8 tentativas erradas. Trocar a senha desconecta os outros aparelhos. |
+| **Primeiro acesso** | Só é possível com uma **chave de licença válida**. Ninguém de fora consegue “tomar” um sistema recém-instalado na nuvem. |
+| **TVs** | Cada TV é cadastrada pelo painel digitando o **código de 6 números** que aparece nela. TV não cadastrada não recebe nada. |
+| **Arquivos de mídia** | Só podem ser abertos pelo painel logado ou por uma TV cadastrada. |
+| **QR de envio pelo celular** | Só permite **enviar** anúncios (não vê, não edita, não apaga). Pode ser trocado a qualquer momento no painel. |
+| **Licença** | Assinada digitalmente pelo servidor de licenças (Ed25519). Não dá para editar o arquivo para aumentar telas ou validade. |
+
+---
+
+## Licenças (para o fornecedor)
+
+A pasta [`servidor-licencas/`](servidor-licencas) é um sistema à parte, que roda no **seu servidor**.
+Nele você cria as chaves dos clientes, define a validade e o número de telas, renova, bloqueia e libera instalações.
+
+1. Suba o servidor de licenças (veja [servidor-licencas/README.md](servidor-licencas/README.md)).
+2. No painel de licenças, clique em **Baixar licenca-config.json**.
+3. Coloque esse arquivo na pasta do Painel de Anúncios **antes de entregar ao cliente**.
+4. Crie uma chave para o cliente (**Gerar chave**) e envie a ele.
+
+Como a licença funciona no cliente:
+- No primeiro acesso, o cliente digita a chave; o sistema a ativa no seu servidor. **Cada chave vale para uma instalação.**
+- A licença é **renovada a cada 6 horas**. Se você **bloquear** ou **não renovar** a chave, as TVs param em até 6 horas
+  (ou no vencimento), mostrando “Exibição pausada”.
+- Sem internet, o sistema continua funcionando por até **7 dias** (configurável) e avisa no painel antes de parar.
+- O limite de telas da licença é aplicado no cadastro de TVs.
+
+> **Limite desta proteção:** o código do sistema é JavaScript, que alguém com conhecimento técnico e acesso ao computador
+> poderia modificar para pular a verificação. Para dificultar isso, distribua o sistema compilado/ofuscado
+> (por exemplo, empacotado como executável) ou prefira a instalação na nuvem, que fica sob o seu controle.
+
+---
+
+## Instalação local (computador da loja)
+
+### Windows
 1. Instale o **Node.js LTS**: https://nodejs.org
-2. Copie esta pasta para o computador (ex.: `C:\PainelAnuncios`).
-3. Dê dois cliques em **`iniciar.bat`**. Na primeira vez ele instala as dependências.
-   O painel abre no navegador em `http://localhost:8080/admin`.
-4. (Opcional) Dê dois cliques em **`instalar-inicio-automatico.bat`** para o painel iniciar junto com o Windows.
+2. Copie esta pasta para o computador (ex.: `C:\PainelAnuncios`), **com o arquivo `licenca-config.json`**.
+3. Dê dois cliques em **`iniciar.bat`**. Na primeira vez ele instala as dependências e abre o painel.
+4. No **primeiro acesso**, informe a **chave de licença** e crie a **senha** do painel.
+5. (Opcional) Dê dois cliques em **`instalar-inicio-automatico.bat`** para o painel iniciar junto com o Windows.
 
-> Se o Windows perguntar sobre o Firewall, clique em **Permitir acesso** (rede privada) — sem isso a TV e o celular não conseguem acessar.
+> Se o Windows perguntar sobre o Firewall, clique em **Permitir acesso** (rede privada); sem isso, as TVs não conseguem acessar.
 
-## Instalação (Linux / macOS)
+### Linux / macOS
 ```sh
 ./iniciar.sh
 ```
 
+### Acesso de fora da loja (opcional)
+Para TVs em outros endereços acessarem um computador da loja, é preciso liberar a porta 8080 no roteador
+(redirecionamento de porta) e, de preferência, usar um domínio com HTTPS. Na maioria dos casos, é mais simples e seguro
+usar a **instalação na nuvem**.
+
+---
+
+## Instalação na nuvem (servidor/VPS)
+
+Requisitos: um servidor Linux com **Docker** e um **domínio** apontando para o IP do servidor (ex.: `anuncios.minhaloja.com.br`).
+O HTTPS é configurado automaticamente (Let's Encrypt, via Caddy).
+
+```sh
+git clone <este repositório> painel && cd painel
+cp /caminho/licenca-config.json .        # arquivo do servidor de licenças
+DOMINIO=anuncios.minhaloja.com.br docker compose up -d
+```
+
+Depois, abra `https://anuncios.minhaloja.com.br`, informe a chave de licença e crie a senha.
+Os dados ficam na pasta `dados/` do servidor (faça backup dela).
+
+---
+
 ## Como usar
-1. **No computador**: abra `http://localhost:8080/admin`.
-2. **Na TV / TV Box**: abra o navegador e digite o endereço mostrado no painel em “Exibir na TV”
-   (algo como `http://192.168.0.10:8080/tv`). Aperte **OK** no controle para tela cheia.
-3. **No celular**: escaneie o QR code “Enviar pelo celular”, escolha fotos/vídeos, defina datas e duração e toque em **Enviar**.
-   O anúncio aparece na TV em até 20 segundos.
+
+### 1. Cadastrar as TVs
+1. Na TV / TV Box, abra o navegador e digite o endereço que aparece no painel em **“Exibir na TV”**
+   (ex.: `http://192.168.0.10:8080/tv` ou `https://anuncios.minhaloja.com.br/tv`).
+2. A TV mostra um **código de 6 números**.
+3. No painel, em **Telas → Adicionar tela**, digite o código e dê um nome (ex.: “TV X”). Pronto: a TV começa a exibir.
+
+A TV fica cadastrada mesmo se for desligada ou se o navegador for fechado. Aperte **OK** no controle para tela cheia.
+
+### 2. Monitorar as telas
+- A seção **Telas** mostra cada TV: 🟢 online / 🔴 offline, último contato, o que está exibindo agora e o IP.
+- Se uma TV monitorada ficar **mais de ~1 minuto sem dar sinal**, aparece uma **faixa vermelha** no topo do painel
+  (e o título da aba muda para ⚠️), em qualquer aparelho em que o painel estiver aberto.
+- Em **Horário de alerta**, defina o horário de funcionamento (ex.: 08:00 às 22:00) para não receber alertas com a loja fechada.
+- Desmarque **Alertar** em uma TV específica que fica desligada de propósito.
+
+### 3. Criar anúncios
+- No painel ou pelo celular (QR **“Enviar pelo celular”**), escolha foto/vídeo ou escreva um texto.
+- Em **Exibir em**, deixe **“Todas as telas”** ou desmarque e escolha só as telas desejadas (ex.: TV X e TV Z).
+- Defina início, fim e duração. O anúncio aparece nas TVs em até 20 segundos.
+- Na lista de anúncios, dá para mudar as telas de um anúncio a qualquer momento.
 
 ### Dicas
-- **Som nos vídeos:** por padrão os vídeos tocam sem som (os navegadores de TV bloqueiam autoplay com som).
-  Para tentar com som, use `http://IP:8080/tv?som=1`.
-- **Endereço fixo:** configure no roteador um IP fixo (reserva DHCP) para o computador, assim o endereço da TV não muda.
+- **Som nos vídeos:** por padrão os vídeos tocam sem som (os navegadores de TV bloqueiam autoplay com som). Para tentar com som, use `/tv?som=1`.
+- **Endereço fixo:** na instalação local, reserve no roteador um IP fixo para o computador.
+- **Endereço público:** em **Acesso e segurança**, informe o domínio; ele passa a aparecer nos QR codes e para as TVs.
 - **Vídeos:** prefira MP4 (H.264), que funciona em praticamente todas as TVs.
-- **Porta diferente:** `PORT=9000 node server.js` (ou `set PORT=9000` no Windows antes de iniciar).
-- Os arquivos e a configuração ficam na pasta `data/` (faça backup dela). O código de acesso está em `data/config.json`;
-  apague o campo `token` e reinicie para gerar um novo (os QR codes antigos param de funcionar).
+- **Esqueceu a senha?** No computador/servidor, rode `npm run redefinir-senha` e abra o painel: ele pedirá a chave de licença e uma nova senha.
+- Os arquivos e a configuração ficam na pasta `data/` (ou `dados/` na nuvem). Faça backup dela.
 
 ## Previsão do tempo e notícias
 No painel, seção **Previsão do tempo e notícias** (o computador precisa de internet):
@@ -77,11 +154,17 @@ O passo a passo para conseguir cada token aparece no próprio painel (“Como co
 ## Estrutura
 ```
 server.js          servidor (Express) — API, upload, QR codes
+licenca.js         ativação e renovação da licença
+seguranca.js       senha, sessões e limite de tentativas
+telas.js           cadastro de telas, status online/offline
 social.js          importação de posts do Instagram e do Facebook
 info.js            previsão do tempo (Open-Meteo) e notícias (RSS)
 public/tv.html     player da TV
 public/admin.html  painel de gerenciamento
 public/upload.html página de envio pelo celular
+public/login.html  login e primeiro acesso
+servidor-licencas/ servidor de licenças (roda no servidor do fornecedor)
+Dockerfile, docker-compose.yml, Caddyfile   instalação na nuvem
 public/form.js     formulário de envio (compartilhado)
-data/              anúncios, mídias e configuração (criado na primeira execução)
+data/              anúncios, mídias, telas, licença e configuração (criado na primeira execução)
 ```

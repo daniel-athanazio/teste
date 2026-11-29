@@ -1,0 +1,4 @@
+{$DOMINIO} {
+	encode gzip
+	reverse_proxy licencas:9090
+}

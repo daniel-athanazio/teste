@@ -7,8 +7,41 @@ function api(method, url, body) {
     headers: Object.assign({ 'x-token': TOKEN }, body ? { 'Content-Type': 'application/json' } : {}),
     body: body ? JSON.stringify(body) : undefined,
   }).then(function (r) {
-    return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Erro'); return j; });
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (r.status === 401 && j.login) { location.href = '/login.html'; return new Promise(function () {}); }
+      if (!r.ok) throw new Error(j.erro || 'Erro');
+      return j;
+    });
   });
+}
+
+// Seletor "Exibir em": todas as telas ou só algumas. selecionadas = [] significa todas.
+function seletorTelas(el, telas, selecionadas) {
+  selecionadas = selecionadas || [];
+  var todas = !selecionadas.length;
+  var html = '<label class="check"><input type="checkbox" class="st-todas"' + (todas ? ' checked' : '') + '> <b>Todas as telas</b></label>';
+  telas.forEach(function (t) {
+    var marc = selecionadas.indexOf(t.id) >= 0;
+    html += '<label class="check"><input type="checkbox" class="st-tela" value="' + t.id + '"' + (marc ? ' checked' : '') +
+      (todas ? ' disabled' : '') + '> <span></span></label>';
+  });
+  if (!telas.length) html += '<p class="mut">Nenhuma tela cadastrada ainda. Cadastre em "Telas".</p>';
+  el.className = 'seletor-telas'; el.innerHTML = html;
+  var spans = el.querySelectorAll('.st-tela + span');
+  telas.forEach(function (t, i) { spans[i].textContent = t.nome; });
+  var cbTodas = el.querySelector('.st-todas'), cbs = el.querySelectorAll('.st-tela');
+  cbTodas.onchange = function () {
+    Array.prototype.forEach.call(cbs, function (c) { c.disabled = cbTodas.checked; if (cbTodas.checked) c.checked = false; });
+  };
+  return {
+    valor: function () {
+      if (cbTodas.checked) return [];
+      var v = [];
+      Array.prototype.forEach.call(cbs, function (c) { if (c.checked) v.push(c.value); });
+      return v;
+    },
+    valido: function () { return cbTodas.checked || this.valor().length > 0; },
+  };
 }
 
 function formHtml() {
@@ -32,6 +65,7 @@ function formHtml() {
     '<div><label>Começa em</label><input type="datetime-local" id="inicio"></div>' +
     '<div><label>Termina em</label><input type="datetime-local" id="fim"></div>' +
     '</div>' +
+    '<label>Exibir em</label><div id="alvo"></div>' +
     '<label>Duração na tela (segundos)</label><input type="number" id="duracao" min="0" step="1" placeholder="Imagem: padrão do painel · Vídeo: inteiro">' +
     '<p class="mut">Deixe as datas vazias para exibir sempre. Vídeo com duração 0 ou vazia toca até o fim.</p>' +
     '<button class="big" id="enviar" disabled>Enviar</button>' +
@@ -42,6 +76,8 @@ function setupForm(container, onDone) {
   container.innerHTML = formHtml();
   var $ = function (id) { return document.getElementById(id); };
   var files = [], modo = 'midia';
+  var alvo = seletorTelas($('alvo'), []);
+  api('GET', '/api/telas/nomes').then(function (t) { alvo = seletorTelas($('alvo'), t); }).catch(function () {});
   var tabs = container.querySelectorAll('.tab');
   Array.prototype.forEach.call(tabs, function (t) {
     t.onclick = function () {
@@ -75,9 +111,11 @@ function setupForm(container, onDone) {
 
   $('enviar').onclick = function () {
     var msg = $('msg');
+    if (!alvo.valido()) { msg.textContent = 'Escolha pelo menos uma tela, ou marque "Todas as telas".'; msg.className = 'msg err'; return; }
     if (modo === 'texto') {
       var body = {};
       ['titulo', 'inicio', 'fim', 'duracao', 'texto', 'corFundo', 'corTexto', 'tamanho'].forEach(function (k) { body[k] = $(k).value; });
+      body.telas = alvo.valor();
       $('enviar').disabled = true;
       api('POST', '/api/anuncios/texto', body).then(function () {
         msg.textContent = '✔ Texto enviado!'; msg.className = 'msg ok';
@@ -89,6 +127,7 @@ function setupForm(container, onDone) {
     var fd = new FormData();
     files.forEach(function (f) { fd.append('arquivos', f); });
     ['titulo', 'inicio', 'fim', 'duracao'].forEach(function (k) { fd.append(k, $(k).value); });
+    fd.append('telas', JSON.stringify(alvo.valor()));
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/anuncios');
     xhr.setRequestHeader('x-token', TOKEN);
@@ -107,7 +146,7 @@ function setupForm(container, onDone) {
         msg.textContent = j.erro || 'Falha no envio'; msg.className = 'msg err'; $('enviar').disabled = false;
       }
     };
-    xhr.onerror = function () { prog.style.display = 'none'; msg.textContent = 'Sem conexão com o computador. Verifique se está na mesma rede Wi-Fi.'; msg.className = 'msg err'; $('enviar').disabled = false; };
+    xhr.onerror = function () { prog.style.display = 'none'; msg.textContent = 'Sem conexão com o servidor. Verifique a internet ou o Wi-Fi.'; msg.className = 'msg err'; $('enviar').disabled = false; };
     xhr.send(fd);
   };
 }

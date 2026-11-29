@@ -60,6 +60,13 @@
   .nt-fonte { font-size: 1.9vw; margin-left: 1.2vw; opacity: .9; }
   .nt-tit { font-size: 4.4vw; font-weight: bold; line-height: 1.15; margin-top: 1.4vw; }
   .nt-res { font-size: 2.3vw; line-height: 1.35; margin-top: 1.2vw; opacity: .92; }
+  #aviso { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; color: #fff; text-align: center;
+           font-family: Arial, Helvetica, sans-serif; background: #0f172a; z-index: 5; }
+  #aviso .box { position: absolute; top: 50%; left: 6%; right: 6%; -webkit-transform: translateY(-50%); transform: translateY(-50%); }
+  #avIco { font-size: 7vw; }
+  #avTit { font-size: 3.6vw; font-weight: bold; margin-top: 1vw; }
+  #avTxt { font-size: 2.2vw; color: #cbd5e1; margin-top: 1.5vw; line-height: 1.4; }
+  #avCod { font-size: 10vw; font-weight: bold; letter-spacing: 1.5vw; margin-top: 2vw; color: #facc15; font-family: 'Courier New', monospace; }
   #dica { position: absolute; bottom: 2vw; left: 0; width: 100%; text-align: center; color: #666;
           font: 1.6vw Arial, sans-serif; display: none; }
 </style>
@@ -68,6 +75,7 @@
 <div id="a" class="layer"></div>
 <div id="b" class="layer"></div>
 <div id="vazio"><div class="box"><div id="relogio"></div><div id="msg">Nenhum anúncio programado para agora</div></div></div>
+<div id="aviso"><div class="box"><div id="avIco"></div><div id="avTit"></div><div id="avCod"></div><div id="avTxt"></div></div></div>
 <div id="dica">Pressione OK / Enter para tela cheia</div>
 
 <script>
@@ -82,15 +90,65 @@
   var vazio = document.getElementById('vazio');
   var info = null, desdeInfo = 0, vezClima = true, idxNoticia = -1;
 
-  function get(url, ok, fail) {
+  // ----- identificação desta tela -----
+  var TOKEN = lerToken(), pareando = false, bloqueado = false, atual = '';
+  function lerToken() { try { return localStorage.getItem('telaToken') || ''; } catch (e) { return ''; } }
+  function gravarToken(t) { TOKEN = t; try { if (t) localStorage.setItem('telaToken', t); else localStorage.removeItem('telaToken'); } catch (e) {} }
+  function midia(url) { return TOKEN ? url + '?t=' + encodeURIComponent(TOKEN) : url; }
+
+  function req(metodo, url, ok, fail) {
     var x = new XMLHttpRequest();
-    x.open('GET', url + (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now(), true);
+    x.open(metodo, url + (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now(), true);
+    if (TOKEN) x.setRequestHeader('x-tela', TOKEN);
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
-      if (x.status === 200) { try { ok(JSON.parse(x.responseText)); } catch (e) { fail && fail(); } }
-      else if (fail) fail();
+      var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 200 && j) ok(j);
+      else if (fail) fail(x.status, j);
     };
-    x.send();
+    x.send(metodo === 'POST' ? '{}' : null);
+  }
+  function get(url, ok, fail) { req('GET', url, ok, fail); }
+
+  var aviso = document.getElementById('aviso');
+  function mostrarAviso(ico, tit, txt, cod) {
+    document.getElementById('avIco').innerHTML = ico;
+    document.getElementById('avTit').innerHTML = tit;
+    document.getElementById('avTxt').innerHTML = txt || '';
+    document.getElementById('avCod').innerHTML = cod || '';
+    aviso.style.display = 'block';
+  }
+  function esconderAviso() { aviso.style.display = 'none'; }
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function parar() {
+    clearTimeout(timer); timer = null;
+    limpar(layers[0]); limpar(layers[1]);
+    layers[0].className = layers[1].className = 'layer';
+    playlist = []; idx = -1; mostrarVazio(false);
+  }
+
+  // Tela nova: pede um código ao servidor e espera ser cadastrada no painel
+  function iniciarPareamento() {
+    pareando = true;
+    mostrarAviso('📺', 'Preparando o cadastro desta tela…');
+    req('POST', '/api/telas/parear', function (d) {
+      mostrarAviso('📺', 'Cadastre esta tela no painel',
+        'No painel de anúncios, vá em <b>Telas → Adicionar tela</b> e digite este código.<br>Servidor: ' + esc(location.host),
+        d.codigo.slice(0, 3) + ' ' + d.codigo.slice(3));
+      var tentar = function () {
+        get('/api/telas/parear/' + d.id + '?s=' + encodeURIComponent(d.segredo), function (r) {
+          if (r.status === 'aprovado') {
+            gravarToken(r.token); pareando = false; esconderAviso(); carregar(true);
+          } else if (r.status === 'expirado') iniciarPareamento();
+          else setTimeout(tentar, 3000);
+        }, function () { setTimeout(tentar, 5000); });
+      };
+      setTimeout(tentar, 3000);
+    }, function (st) {
+      mostrarAviso('⚠️', 'Não foi possível falar com o servidor', st === 429 ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Tentando de novo…');
+      setTimeout(iniciarPareamento, st === 429 ? 120000 : 10000);
+    });
   }
 
   function sameList(a, b) {
@@ -100,14 +158,25 @@
   }
 
   function carregar(primeira) {
-    get('/api/playlist', function (d) {
+    if (pareando) return;
+    get('/api/playlist?exibindo=' + encodeURIComponent(atual), function (d) {
+      if (bloqueado) { bloqueado = false; esconderAviso(); primeira = true; }
       var nova = d.itens || [];
       var mudou = !sameList(nova, playlist);
       playlist = nova;
       var tinhaInfo = temInfo();
       info = d.info || null;
       if (primeira || (mudou && (timer === null || !playlist.length)) || (timer === null && !tinhaInfo && temInfo())) proximo();
-    }, function () { if (primeira) setTimeout(function () { carregar(true); }, 5000); });
+    }, function (st, j) {
+      if (st === 401) { gravarToken(''); parar(); iniciarPareamento(); return; }
+      if (st === 402) {
+        if (!bloqueado) parar();
+        bloqueado = true;
+        mostrarAviso('🔒', 'Exibição pausada', esc((j && j.erro) || 'Licença inválida.') + '<br>Fale com o responsável pelo sistema.');
+        return;
+      }
+      if (primeira) setTimeout(function () { carregar(true); }, 5000);
+    });
   }
 
   function mostrarVazio(sim) { vazio.style.display = sim ? 'block' : 'none'; }
@@ -126,7 +195,7 @@
     if (!playlist.length && !inf) {
       limpar(layers[0]); limpar(layers[1]);
       layers[0].className = layers[1].className = 'layer';
-      mostrarVazio(true);
+      mostrarVazio(true); atual = "";
       return;
     }
     mostrarVazio(false);
@@ -145,6 +214,7 @@
     if (inf && (!playlist.length || (info.aCada > 0 && desdeInfo >= info.aCada))) {
       desdeInfo = 0;
       el.innerHTML = telaInfo();
+      atual = el.getElementsByClassName('clima').length ? 'clima' : 'noticia';
       var im = el.getElementsByTagName('img')[0];
       if (im) im.onerror = function () { this.parentNode.className += ' sem-img'; this.parentNode.removeChild(this); };
       trocar(); agendar(info.duracao || 12);
@@ -153,6 +223,7 @@
     desdeInfo++;
     idx = (idx + 1) % playlist.length;
     var item = playlist[idx];
+    atual = item.id;
 
     if (item.legenda || item.origem) {
       var leg = document.createElement('div'); leg.className = 'legenda';
@@ -198,7 +269,7 @@
       };
       v.onended = function () { proximo(); };
       v.onerror = function () { agendar(1); };
-      v.src = item.url;
+      v.src = midia(item.url);
       el.appendChild(v);
       if (leg) el.appendChild(leg);
       var p = v.play && v.play();
@@ -209,7 +280,7 @@
       var img = new Image();
       img.onload = function () { trocar(); agendar(item.duracao || 10); };
       img.onerror = function () { agendar(1); };
-      img.src = item.url;
+      img.src = midia(item.url);
       el.appendChild(img);
       if (leg) el.appendChild(leg);
     }
@@ -217,7 +288,6 @@
 
   function temInfo() { return !!(info && (info.clima || (info.noticias && info.noticias.length))); }
 
-  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function dois(n) { return (n < 10 ? '0' : '') + n; }
 
   // alterna: tempo, notícia, tempo, notícia...

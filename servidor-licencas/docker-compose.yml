@@ -1,0 +1,24 @@
+# Servidor de licenças com HTTPS automático.
+# Uso:  DOMINIO=licencas.seudominio.com.br SETUP_CODE=um-codigo-secreto docker compose up -d
+services:
+  licencas:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PUBLIC_URL=https://${DOMINIO:?Defina a variável DOMINIO}
+      - TRUST_PROXY=1
+      - SETUP_CODE=${SETUP_CODE:?Defina SETUP_CODE (código pedido ao criar a senha do painel)}
+    volumes:
+      - ./dados:/app/data
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      - DOMINIO=${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [licencas]
+volumes:
+  caddy_data:

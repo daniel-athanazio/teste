@@ -7,28 +7,51 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>📺 Painel de Anúncios</h1></header>
+<header><h1>📺 Painel de Anúncios</h1><button class="sair" id="sair">Sair</button></header>
+<div class="alerta" id="alertaOffline" hidden></div>
+<div class="alerta" id="alertaLicenca" hidden style="background:#d97706"></div>
 <main>
+  <div class="card" id="cardTelas">
+    <h2>Telas <span class="mut" id="telasResumo"></span></h2>
+    <div id="telasLista"><p class="mut">Carregando…</p></div>
+    <h3 style="font-size:16px;margin:18px 0 4px">Adicionar tela</h3>
+    <p class="mut">Abra o endereço <b class="tvUrlTxt"></b> no navegador da TV ou TV Box. Vai aparecer um código de 6 números: digite-o aqui e dê um nome para a tela.</p>
+    <div class="row">
+      <div><label>Código que aparece na TV</label><input type="text" id="novaCodigo" inputmode="numeric" maxlength="7" placeholder="000000"></div>
+      <div><label>Nome da tela</label><input type="text" id="novaNome" placeholder="Ex.: TV do caixa, TV Box vitrine"></div>
+      <div style="flex:0 0 auto"><button id="novaAdd">Adicionar</button></div>
+    </div>
+    <div class="msg" id="novaMsg"></div>
+    <details style="margin-top:12px"><summary>Horário de alerta de tela offline</summary>
+      <p class="mut">Fora deste horário (ex.: loja fechada, TVs desligadas) o painel não avisa sobre telas offline.</p>
+      <div class="row">
+        <div><label>Das</label><input type="time" id="alertaInicio"></div>
+        <div><label>Até</label><input type="time" id="alertaFim"></div>
+        <div style="flex:0 0 auto"><button class="sec" id="salvarHorario">Salvar horário</button></div>
+      </div>
+    </details>
+  </div>
+
   <div class="grid">
     <div class="card qr">
       <h2>Enviar pelo celular</h2>
       <img id="qrUpload" alt="QR code para enviar">
-      <p class="mut">Conecte o celular no mesmo Wi-Fi e escaneie</p>
+      <p class="mut">Escaneie com o celular. Quem tiver este QR pode enviar anúncios (não pode apagar nem ver o painel).</p>
       <a id="uploadUrl" target="_blank"></a>
+      <p><button class="sec" id="novoLink">Gerar novo QR (invalida o atual)</button></p>
     </div>
     <div class="card">
       <h2>Exibir na TV</h2>
       <p>No navegador da Smart TV ou TV Box, digite:</p>
       <p style="font-size:24px;font-weight:700;word-break:break-all" id="tvUrl"></p>
-      <p class="mut">Pressione OK/Enter na TV para tela cheia. Para vídeos com som, use o endereço com <code>?som=1</code> no final (alguns navegadores bloqueiam).</p>
-      <a class="btn sec" id="tvLink" target="_blank">Abrir prévia</a>
+      <p class="mut">Na primeira vez aparece um código: cadastre-o em <b>Telas</b>, acima. Pressione OK/Enter na TV para tela cheia. Para vídeos com som, use <code>?som=1</code> no final do endereço.</p>
       <label>Tempo padrão de cada imagem (segundos)</label>
       <div class="row"><input type="number" id="padrao" min="1"><button class="sec" id="salvarPadrao" style="flex:0 0 auto">Salvar</button></div>
     </div>
     <div class="card qr">
       <h2>Gerenciar pelo celular</h2>
       <img id="qrAdmin" alt="QR code do painel">
-      <p class="mut">Abre este painel no celular</p>
+      <p class="mut">Abre este painel no celular (pede a senha)</p>
     </div>
   </div>
 
@@ -123,6 +146,33 @@
   </div>
 </main>
 
+<section style="max-width:1100px;margin:0 auto;padding:0 16px 16px">
+  <div class="grid">
+    <div class="card" id="cardLicenca">
+      <h2>Licença</h2>
+      <div class="kv" id="licDados"></div>
+      <div class="msg" id="licMsg"></div>
+      <div class="acts" style="margin-top:12px"><button class="sec" id="licRenovar">Verificar agora</button></div>
+      <details style="margin-top:10px"><summary>Trocar a chave de licença</summary>
+        <label>Nova chave</label><input type="text" id="licChave" placeholder="PA-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">
+        <button style="margin-top:8px" id="licAtivar">Ativar</button>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Acesso e segurança</h2>
+      <label>Endereço público do sistema (domínio ou IP externo)</label>
+      <input type="text" id="urlPublica" placeholder="Ex.: https://anuncios.minhaloja.com.br">
+      <p class="mut">Use quando o sistema estiver na nuvem ou acessível pela internet. Vazio = endereço da rede local. É o endereço que aparece nos QR codes e para as TVs.</p>
+      <button class="sec" id="salvarUrl">Salvar endereço</button>
+      <details style="margin-top:14px"><summary>Trocar senha do painel</summary>
+        <label>Senha atual</label><input type="password" id="senhaAtual" autocomplete="current-password">
+        <label>Nova senha (mínimo 8 caracteres)</label><input type="password" id="senhaNova" autocomplete="new-password">
+        <button style="margin-top:8px" id="trocarSenha">Trocar senha</button>
+      </details>
+    </div>
+  </div>
+</section>
+
 <template id="tpl">
   <div class="ad">
     <div class="thumb"></div>
@@ -135,6 +185,7 @@
         <div><label>Duração (s)</label><input type="number" min="0" data-f="duracao"></div>
       </div>
       <div class="extra"></div>
+      <label>Exibir em</label><div class="alvo"></div>
       <div class="acts">
         <button class="salvar">Salvar</button>
         <button class="sec alternar"></button>
@@ -148,7 +199,7 @@
 
 <script src="form.js"></script>
 <script>
-var anuncios = [];
+var anuncios = [], telasLista = [];
 var $ = function (id) { return document.getElementById(id); };
 
 function status(a) {
@@ -195,10 +246,16 @@ function render() {
     }
     el.querySelectorAll('[data-f]').forEach(function (inp) { inp.value = a[inp.dataset.f] || ''; });
     el.querySelector('.alternar').textContent = a.ativo ? 'Pausar' : 'Ativar';
+    var alvo = seletorTelas(el.querySelector('.alvo'), telasLista, a.telas);
+    var tgT = document.createElement('span'); tgT.className = 'tag';
+    tgT.textContent = !a.telas || !a.telas.length ? '📺 Todas as telas' : '📺 ' + a.telas.map(nomeTela).join(', ');
+    el.querySelector('.st').parentNode.appendChild(tgT);
 
     el.querySelector('.salvar').onclick = function () {
       var body = {};
       el.querySelectorAll('[data-f]').forEach(function (inp) { body[inp.dataset.f] = inp.value; });
+      if (!alvo.valido()) { alert('Escolha pelo menos uma tela, ou marque "Todas as telas".'); return; }
+      body.telas = alvo.valor();
       api('PUT', '/api/anuncios/' + a.id, body).then(carregar).catch(alerta);
     };
     el.querySelector('.alternar').onclick = function () {
@@ -222,15 +279,125 @@ function mover(i, d) {
 }
 
 function alerta(e) { alert(e.message); }
+function nomeTela(id) { for (var i = 0; i < telasLista.length; i++) if (telasLista[i].id === id) return telasLista[i].nome; return '?'; }
+function quando(t) {
+  if (!t) return 'nunca conectou';
+  var m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'agora';
+  if (m < 60) return 'há ' + m + ' min';
+  return new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+// ----- telas -----
+function renderTelas(d) {
+  var lista = $('telasLista'); lista.innerHTML = '';
+  var on = d.telas.filter(function (t) { return t.online; }).length;
+  $('telasResumo').textContent = '(' + d.telas.length + ' de ' + d.maxTelas + ' da licença · ' + on + ' online)';
+  if (!d.telas.length) lista.innerHTML = '<p class="mut">Nenhuma tela cadastrada. Veja abaixo como adicionar.</p>';
+  d.telas.forEach(function (t) {
+    var el = document.createElement('div'); el.className = 'tela';
+    var st = t.online ? '<span class="dot on"></span>Online' : t.nuncaConectou ? '<span class="dot nunca"></span>Aguardando' : '<span class="dot off"></span><b style="color:var(--bad)">Offline</b>';
+    el.innerHTML = '<div><input type="text" class="nm"></div>' +
+      '<div>' + st + '<div class="mut">Último contato: ' + quando(t.ultimoContato) + '</div></div>' +
+      '<div class="mut ex"></div>' +
+      '<div class="acts" style="margin:0"><label class="check" style="font-size:14px" title="Avisar quando ficar offline"><input type="checkbox" class="mon"> Alertar</label>' +
+      '<button class="sec ren">Renomear</button><button class="del rem">Remover</button></div>';
+    el.querySelector('.nm').value = t.nome;
+    el.querySelector('.ex').textContent = (t.online && t.exibindoTitulo ? 'Exibindo: ' + t.exibindoTitulo : '') + (t.ip ? ' · IP ' + t.ip : '');
+    el.querySelector('.mon').checked = t.monitorar;
+    el.querySelector('.mon').onchange = function () { api('PUT', '/api/telas/' + t.id, { monitorar: this.checked }).then(carregarTelas).catch(alerta); };
+    el.querySelector('.ren').onclick = function () { api('PUT', '/api/telas/' + t.id, { nome: el.querySelector('.nm').value }).then(carregarTelas).catch(alerta); };
+    el.querySelector('.rem').onclick = function () {
+      if (confirm('Remover "' + t.nome + '"? A TV vai mostrar um novo código e precisará ser cadastrada de novo.'))
+        api('DELETE', '/api/telas/' + t.id).then(function () { carregarTelas(); carregar(); }).catch(alerta);
+    };
+    lista.appendChild(el);
+  });
+  // alerta de offline
+  var al = $('alertaOffline');
+  if (d.alertas.length) {
+    al.hidden = false;
+    al.innerHTML = '⚠️ ' + (d.alertas.length === 1 ? 'Tela offline: ' : d.alertas.length + ' telas offline: ');
+    d.alertas.forEach(function (a, i) {
+      var s = document.createElement('span');
+      s.textContent = (i ? ', ' : '') + a.nome + ' ';
+      var sm = document.createElement('small'); sm.textContent = a.nuncaConectou ? '(nunca conectou)' : '(sem sinal ' + (/^há|agora/.test(quando(a.desde)) ? '' : 'desde ') + quando(a.desde) + ')';
+      al.appendChild(s); al.appendChild(sm);
+    });
+  } else al.hidden = true;
+  document.title = (d.alertas.length ? '⚠️ (' + d.alertas.length + ') ' : '') + 'Painel de Anúncios';
+  $('alertaInicio').value = d.horario.inicio; $('alertaFim').value = d.horario.fim;
+}
+function carregarTelas() {
+  return api('GET', '/api/telas').then(function (d) {
+    var mudou = JSON.stringify(d.telas.map(function (t) { return [t.id, t.nome]; })) !== JSON.stringify(telasLista.map(function (t) { return [t.id, t.nome]; }));
+    telasLista = d.telas.map(function (t) { return { id: t.id, nome: t.nome }; });
+    if (!$('telasLista').contains(document.activeElement)) renderTelas(d);
+    if (mudou && !$('lista').contains(document.activeElement)) render();
+  });
+}
+$('novaAdd').onclick = function () {
+  var m = $('novaMsg');
+  api('POST', '/api/telas/aprovar', { codigo: $('novaCodigo').value, nome: $('novaNome').value }).then(function (t) {
+    m.textContent = '✔ "' + t.nome + '" cadastrada! A TV começa a exibir em alguns segundos.'; m.className = 'msg ok';
+    $('novaCodigo').value = ''; $('novaNome').value = ''; carregarTelas(); carregarLicenca(); setupForm($('form'), carregar);
+  }).catch(function (e) { m.textContent = e.message; m.className = 'msg err'; });
+};
+$('salvarHorario').onclick = function () {
+  api('PUT', '/api/telas/horario', { inicio: $('alertaInicio').value, fim: $('alertaFim').value }).then(function () { alert('Salvo!'); carregarTelas(); }).catch(alerta);
+};
+$('sair').onclick = function () { api('POST', '/api/logout').then(function () { location.href = '/login.html'; }); };
+
+// ----- licença -----
+function dataBr(t) { return t ? new Date(t).toLocaleDateString('pt-BR') : '—'; }
+function mostrarLicenca(l) {
+  var card = $('cardLicenca');
+  card.className = 'card ' + (!l.valida ? 'lic-bad' : l.avisos.length ? 'lic-warn' : 'lic-ok');
+  var itens = [['Situação', l.valida ? '✅ Ativa' : '❌ ' + (l.motivo || 'Inválida')], ['Cliente', l.cliente || '—'],
+    ['Chave', l.chave || '—'], ['Válida até', dataBr(l.validoAte)],
+    ['Telas', (l.telasEmUso != null ? l.telasEmUso + ' de ' : '') + (l.maxTelas || 0)],
+    ['Última verificação', l.ultimaRenovacao ? new Date(l.ultimaRenovacao).toLocaleString('pt-BR') : '—']];
+  var kv = $('licDados'); kv.innerHTML = '';
+  itens.forEach(function (x) { var d = document.createElement('div'); var b = document.createElement('b'); b.textContent = x[0]; d.appendChild(b); d.appendChild(document.createTextNode(x[1])); kv.appendChild(d); });
+  var m = $('licMsg');
+  var txt = l.avisos.join(' ') + (l.ultimoErro && l.valida ? ' Última tentativa: ' + l.ultimoErro + '.' : '');
+  m.textContent = txt; m.className = 'msg' + (txt ? ' err' : '');
+  var al = $('alertaLicenca');
+  if (!l.valida) { al.hidden = false; al.style.background = 'var(--bad)'; al.textContent = '🔒 Licença: ' + (l.motivo || 'inválida') + ' As TVs estão paradas.'; }
+  else if (l.avisos.length) { al.hidden = false; al.style.background = '#d97706'; al.textContent = '⚠️ ' + l.avisos.join(' '); }
+  else al.hidden = true;
+}
+function carregarLicenca() { return api('GET', '/api/licenca').then(mostrarLicenca); }
+$('licRenovar').onclick = function () { api('POST', '/api/licenca/renovar').then(function () { carregarLicenca(); }).catch(alerta); };
+$('licAtivar').onclick = function () {
+  api('POST', '/api/licenca', { chave: $('licChave').value }).then(function () { $('licChave').value = ''; carregarLicenca(); alert('Licença ativada!'); }).catch(alerta);
+};
+
+// ----- acesso -----
+$('salvarUrl').onclick = function () {
+  api('PUT', '/api/config', { urlPublica: $('urlPublica').value }).then(function () { carregarInfo(); alert('Salvo!'); }).catch(alerta);
+};
+$('trocarSenha').onclick = function () {
+  api('PUT', '/api/senha', { atual: $('senhaAtual').value, nova: $('senhaNova').value })
+    .then(function () { $('senhaAtual').value = $('senhaNova').value = ''; alert('Senha trocada! Outros aparelhos conectados precisarão entrar de novo.'); }).catch(alerta);
+};
+$('novoLink').onclick = function () {
+  if (confirm('Gerar um novo QR de envio? Quem tem o QR antigo não conseguirá mais enviar.')) api('POST', '/api/config/novo-link').then(carregarInfo).catch(alerta);
+};
 function carregar() { return api('GET', '/api/anuncios').then(function (l) { anuncios = l; render(); }).catch(alerta); }
 
-api('GET', '/api/info').then(function (i) {
-  $('qrUpload').src = i.qrUpload; $('qrAdmin').src = i.qrAdmin;
-  $('uploadUrl').href = $('uploadUrl').textContent = i.uploadUrl;
-  $('tvUrl').textContent = i.tvUrl; $('tvLink').href = '/tv';
-  $('padrao').value = i.defaultImageSeconds;
-  if (!TOKEN) TOKEN = i.token;
-}).catch(alerta);
+function carregarInfo() {
+  return api('GET', '/api/info').then(function (i) {
+    $('qrUpload').src = i.qrUpload; $('qrAdmin').src = i.qrAdmin;
+    $('uploadUrl').href = $('uploadUrl').textContent = i.uploadUrl;
+    $('tvUrl').textContent = i.tvUrl;
+    Array.prototype.forEach.call(document.querySelectorAll('.tvUrlTxt'), function (e) { e.textContent = i.tvUrl; });
+    $('padrao').value = i.defaultImageSeconds;
+    $('urlPublica').value = i.urlPublica; $('urlPublica').placeholder = i.urlPublicaEnv || 'Ex.: https://anuncios.minhaloja.com.br';
+  });
+}
+carregarInfo().catch(function () {});
+carregarLicenca().catch(function () {});
 
 $('salvarPadrao').onclick = function () {
   api('PUT', '/api/config', { defaultImageSeconds: $('padrao').value }).then(function () { alert('Salvo!'); }).catch(alerta);
@@ -309,7 +476,9 @@ $('salvarInfo').onclick = function () {
 api('GET', '/api/informativos').then(mostrarInfo).catch(alerta);
 
 setupForm($('form'), carregar);
-carregar();
+carregarTelas().then(carregar, carregar);
+setInterval(function () { carregarTelas().catch(function () {}); }, 15000);
+setInterval(function () { carregarLicenca().catch(function () {}); }, 5 * 60000);
 // atualiza status a cada minuto, sem apagar uma edição em andamento
 setInterval(function () { if (!$('lista').contains(document.activeElement)) carregar(); }, 60000);
 </script>
