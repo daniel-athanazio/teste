@@ -61,6 +61,31 @@ const srv = app.listen(0, async () => {
 
   ok(linhas[0].length === 302 && linhas.filter(l => l[9] === '7').every(l => l.length === 137), 'tamanhos AFD (302/137)');
   ok((await call('GET', '/api/integridade')).j.ok, 'integridade');
+  // banco de horas
+  ok((await call('POST', '/api/ajustes', { tipo: 'banco', colaboradorId: ids[1], data: hoje, categoria: 'ajuste', horas: '01:00', motivo: 'Teste sem acordo' })).s === 400, 'banco exige participação');
+  await call('POST', '/api/colaboradores', { id: ids[1], nome: 'Colab 1', cpf: cpfs[1], jornada: { 1: '08:00-12:00 13:00-17:00' }, banco: { participa: true, acordoEm: hoje } });
+  const b0 = (await call('GET', '/api/banco/' + ids[1])).j;
+  ok((await call('POST', '/api/ajustes', { tipo: 'banco', colaboradorId: ids[1], data: hoje, categoria: 'pagamento', horas: '02:00', motivo: 'Pagas na folha' })).s === 400, 'não paga sem crédito');
+  await call('POST', '/api/ajustes', { tipo: 'banco', colaboradorId: ids[1], data: hoje, categoria: 'ajuste', horas: '20:00', motivo: 'Horas de teste' });
+  const b0b = (await call('GET', '/api/banco/' + ids[1])).j;
+  ok(b0b.saldoMin === b0.saldoMin + 1200, 'ajuste positivo');
+  b0.saldoMin = b0b.saldoMin; b0.saldo = b0b.saldo;
+  ok((await call('POST', '/api/ajustes', { tipo: 'banco', colaboradorId: ids[1], data: hoje, categoria: 'pagamento', horas: '02:00', motivo: 'Pagas na folha' })).s === 200, 'lançamento de pagamento');
+  const b1 = (await call('GET', '/api/banco/' + ids[1])).j;
+  ok(b1.saldoMin === b0.saldoMin - 120, 'pagamento reduz saldo (' + b0.saldo + ' -> ' + b1.saldo + ')');
+  const seg = new Date(); seg.setDate(seg.getDate() - ((seg.getDay() + 6) % 7)); const dSeg = seg.toISOString().slice(0, 10);
+  if (dSeg !== hoje) {
+    ok((await call('POST', '/api/ajustes', { tipo: 'ocorrencia', colaboradorId: ids[1], data: dSeg, categoria: 'abono', motivo: 'Atestado médico' })).s === 200, 'abono');
+    const b2 = (await call('GET', '/api/banco/' + ids[1])).j;
+    ok(b2.saldoMin >= b1.saldoMin, 'abono não desconta do banco (' + b1.saldo + ' -> ' + b2.saldo + ')');
+    ok((await call('POST', '/api/ajustes', { tipo: 'ocorrencia', colaboradorId: ids[1], data: dSeg, categoria: 'folga', motivo: 'Folga' })).s === 400, 'não duplica ocorrência no dia');
+    ok((await call('POST', '/api/ajustes', { tipo: 'cancelaOcorrencia', colaboradorId: ids[1], data: dSeg, motivo: 'Lançado errado' })).s === 200, 'cancela ocorrência');
+    ok((await call('POST', '/api/ajustes', { tipo: 'ocorrencia', colaboradorId: ids[1], data: dSeg, categoria: 'folga', motivo: 'Folga combinada' })).s === 200, 'folga compensatória');
+  }
+  const lista = (await call('GET', '/api/banco')).j;
+  ok(lista.find(x => x.id === ids[1]).participa && !lista.find(x => x.id === ids[0]).participa, 'resumo do banco');
+  const espB = (await call('GET', `/api/espelho?colab=${ids[1]}&mes=${hoje.slice(0, 7)}`)).j;
+  ok(espB.banco && espB.banco.lancamentos.length === 2, 'espelho mostra banco (' + JSON.stringify(espB.banco && { ant: espB.banco.anterior, mes: espB.banco.mes, atual: espB.banco.atual }) + ')');
   // portal colaborador
   cookie = '';
   ok((await call('POST', '/api/meu/login', { cpf: '111.444.777-35', pin: '1231' })).s === 200, 'login colaborador');

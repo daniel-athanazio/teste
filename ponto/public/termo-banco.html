@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acordo de Banco de Horas</title>
+<style>
+  body { font:15px/1.6 Georgia,"Times New Roman",serif; max-width:760px; margin:24px auto; padding:0 16px; color:#111; background:#fff; }
+  h1 { font-size:18px; text-align:center; } .ass { margin-top:56px; display:flex; gap:40px; } .ass div { flex:1; border-top:1px solid #000; text-align:center; padding-top:4px; font-size:13px; }
+  button { font:14px system-ui; padding:10px 18px; } @media print { button { display:none; } }
+</style>
+</head>
+<body>
+<button onclick="print()">Imprimir</button>
+<h1>ACORDO INDIVIDUAL DE COMPENSAÇÃO DE JORNADA (BANCO DE HORAS)</h1>
+<p><b id="emp">____________________</b> (<span id="doc">CNPJ ____________</span>), EMPREGADORA, e
+<b>______________________________</b>, CPF <b>______________</b>, EMPREGADO(A), com base no art. 59, §§ 2º e 5º, da CLT, ajustam:</p>
+<ol>
+  <li>As horas trabalhadas além da jornada contratual poderão ser compensadas com a correspondente diminuição em outro dia, na proporção de 1 (uma) hora de folga para cada hora trabalhada a mais.</li>
+  <li>A compensação deverá ocorrer no prazo máximo de <b id="prazo">6 (seis)</b> meses, contado do mês em que as horas foram prestadas. As horas não compensadas nesse prazo serão pagas como horas extras, com o adicional de no mínimo 50%.</li>
+  <li>A jornada diária não poderá exceder 10 (dez) horas, respeitados os intervalos legais.</li>
+  <li>As folgas compensatórias serão combinadas previamente entre as partes.</li>
+  <li>O saldo do banco de horas poderá ser consultado a qualquer tempo pelo(a) EMPREGADO(A) no sistema de ponto ("Meu ponto") e constará no espelho de ponto mensal.</li>
+  <li>Na rescisão do contrato, as horas a crédito do(a) EMPREGADO(A) serão pagas como extras, calculadas sobre o valor da remuneração na data da rescisão (art. 59, § 3º, da CLT).</li>
+  <li>Este acordo vigora por prazo indeterminado, podendo ser denunciado por qualquer das partes, com quitação do saldo existente.</li>
+</ol>
+<p>Local e data: ______________________________, ____/____/________</p>
+<div class="ass"><div>Empregado(a)</div><div>Empregadora</div></div>
+<p style="font-size:12px;color:#555;margin-top:32px">Modelo de referência. Se houver convenção ou acordo coletivo da categoria tratando de banco de horas, ele prevalece: confira com o seu contador.</p>
+<script>
+fetch('/api/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+  if (!c) return; var e = c.empresa || {};
+  if (e.razaoSocial) document.getElementById('emp').textContent = e.razaoSocial;
+  if (e.documento) document.getElementById('doc').textContent = (e.tipoId === 'cpf' ? 'CPF ' : 'CNPJ ') + e.documento;
+  document.getElementById('prazo').textContent = c.prazoBancoMeses + (c.prazoBancoMeses == 1 ? ' mês' : ' meses');
+});
+</script>
+</body>
+</html>

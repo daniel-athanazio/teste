@@ -31,6 +31,9 @@ eliminação do dado e prazo para guardar as fotos).
 | **Espelho de ponto** | Mostra o mês com horas previstas, trabalhadas, extras, débitos, saldo e adicional noturno (hora reduzida de 52min30s, das 22h às 5h). |
 | **Tolerância** (CLT art. 58 §1º) | Variações de até 10 min no dia não contam como extra nem como desconto. |
 | **Alertas da CLT** | Intervalo menor que 1h (art. 71), menos de 11h entre jornadas (art. 66), mais de 2h extras (art. 59), marcação ímpar, falta. |
+| **Banco de horas** (CLT art. 59 §§ 2º, 5º e 6º) | Horas a mais viram crédito, e horas a menos ou folgas descontam dos créditos **mais antigos primeiro**. Cada crédito vence no fim do prazo (6 meses no acordo individual, até 12 no coletivo). O que vencer aparece como **a pagar como extra**, com aviso do que vence em 30 dias. Só participa quem tem o acordo assinado (há um modelo para imprimir). |
+| **Folgas e abonos** | *Folga compensatória* desconta o dia do banco. *Abono* (atestado, licença) não cobra o dia. Os dois exigem justificativa e podem ser cancelados com motivo. |
+| **Pagamento de horas** | Horas pagas na folha, saldo inicial e ajustes entram como lançamentos com justificativa. O pagamento quita primeiro as horas vencidas e não pode passar do crédito existente. |
 | **Assinatura do espelho** | O colaborador confere o mês no *Meu ponto* e assina com o PIN. Se houver ajuste depois, o painel avisa que a assinatura perdeu a validade. |
 | **AFD** | O Arquivo Fonte de Dados sai no leiaute do Anexo V (registros tipo 1, 5, 7 e 9), em ISO-8859-1. |
 | **LGPD** | A biometria só é cadastrada com o termo de consentimento assinado (há um modelo para imprimir). O PIN é a alternativa. A biometria é apagada no desligamento ou quando o colaborador pedir. As fotos são apagadas após o prazo configurado (padrão: 365 dias). |
@@ -63,7 +66,9 @@ O sistema abre em `http://localhost:8090`. No primeiro acesso, crie a senha do a
 5. **Relógio:** no tablet, escaneie o QR. O link é `https://IP-do-computador:8443/...`, porque a câmera exige HTTPS.
    Na primeira vez o Chrome avisa que o certificado não é confiável: toque em **Avançado → Continuar**.
    Depois ative a tela cheia (⛶) e deixe o tablet carregando, na altura do rosto.
-6. Os colaboradores consultam o ponto, baixam os comprovantes e assinam o espelho em `/meu-ponto.html`, com CPF e PIN.
+6. **Banco de horas** (opcional): imprima o acordo (aba *Banco de horas* → modelo) e, depois de assinado, marque *Participa do banco de horas* no cadastro.
+   Se o colaborador já tinha saldo de antes, lance o **saldo inicial**.
+7. Os colaboradores consultam o ponto, baixam os comprovantes, acompanham o banco de horas e assinam o espelho em `/meu-ponto.html`, com CPF e PIN.
 
 > Se o Windows perguntar sobre o Firewall, clique em **Permitir acesso** (rede privada). Sem isso, o tablet não acessa o computador.
 
@@ -85,4 +90,4 @@ O sistema abre em `http://localhost:8090`. No primeiro acesso, crie a senha do a
 ```sh
 npm test
 ```
-Roda o fluxo completo da API: cadastro, reconhecimento, PIN, comprovante, ajustes, espelho, AFD, assinatura e detecção de adulteração.
+Testa o cálculo do banco de horas e roda o fluxo completo da API: cadastro, reconhecimento, PIN, comprovante, ajustes, banco de horas, espelho, AFD, assinatura e detecção de adulteração.

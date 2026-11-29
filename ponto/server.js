@@ -11,7 +11,8 @@ const http = require('http');
 const https = require('https');
 const seg = require('./seguranca');
 const { criar: criarRegistros, partes } = require('./registros');
-const { espelho } = require('./jornada');
+const { espelho, hhmm } = require('./jornada');
+const banco = require('./banco');
 
 const PORT = Number(process.env.PORT) || 8090;
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 8443;
@@ -32,6 +33,7 @@ config.empresa ||= {};
 config.feriados ||= [];
 config.limiarFace ||= 0.45;          // distância máxima aceita (menor = mais rigoroso)
 config.retencaoFotosDias ||= 365;
+config.prazoBancoMeses ||= 6;       // 6 meses (acordo individual) ou até 12 (acordo coletivo)
 const saveConfig = () => writeJson(CONFIG_FILE, config);
 saveConfig();
 
@@ -63,12 +65,35 @@ const baseUrl = req => (config.urlPublica || `${req.protocol}://${req.get('host'
 const publico = c => ({
   id: c.id, nome: c.nome, cpf: c.cpf, cargo: c.cargo, admissao: c.admissao, jornada: c.jornada, ativo: c.ativo,
   temRosto: !!(c.rostos && c.rostos.length), temPin: !!c.pinHash, consentimento: c.consentimento || null,
+  banco: c.banco || { participa: false, acordoEm: '' },
 });
-const hashEspelho = e => seg.sha256(JSON.stringify(e.dias.map(d => [d.data, d.marcacoes.map(m => [m.hora, m.origem, !!m.desconsiderada]), d.saldo])));
-function calcEspelho(c, mes) {
+const hashEspelho = e => seg.sha256(JSON.stringify(e.dias.map(d => [d.data, d.marcacoes.map(m => [m.hora, m.origem, !!m.desconsiderada]), d.saldo, d.ocorrencia?.categoria || ''])));
+function ocorrencias(colabId) {
+  const o = {};
+  for (const a of reg.ajustes) if (a.tipo === 'ocorrencia' && a.colaboradorId === colabId) o[a.data] = a;
+  for (const a of reg.ajustes) if (a.tipo === 'cancelaOcorrencia' && a.colaboradorId === colabId && o[a.data]?.id === a.ocorrenciaId) delete o[a.data];
+  return o;
+}
+function espelhoBase(c, mes) {
   const marc = reg.efetivas(c.id, `${mes}-01`, `${mes}-31`);
-  const e = espelho({ colaborador: c, marcacoes: marc, mes, hoje: partes().data, feriados: config.feriados });
+  return espelho({ colaborador: c, marcacoes: marc, mes, hoje: partes().data, feriados: config.feriados, ocorrencias: ocorrencias(c.id) });
+}
+// Banco de horas: do primeiro mês com movimento até o mês atual
+function calcBanco(c) {
+  const atual = partes().data.slice(0, 7);
+  const lancs = reg.ajustes.filter(a => a.tipo === 'banco' && a.colaboradorId === c.id);
+  const primeiraMarc = reg.registros.find(r => r.tipo === 7 && r.colaboradorId === c.id);
+  let ini = [c.admissao, c.banco?.acordoEm, primeiraMarc?.dataHora, ...lancs.map(l => l.data)].filter(Boolean).map(d => d.slice(0, 7)).sort()[0] || atual;
+  if (ini < banco.mesMais(atual, -60)) ini = banco.mesMais(atual, -60);
+  const meses = [];
+  for (let m = ini; m <= atual; m = banco.mesMais(m, 1)) { const e = espelhoBase(c, m); meses.push({ mes: m, extras: e.extrasMin, debitos: e.debitosMin }); }
+  return banco.calcular({ meses, lancamentos: lancs, prazoMeses: config.prazoBancoMeses, hoje: partes().data, participa: !!c.banco?.participa });
+}
+function calcEspelho(c, mes) {
+  const e = espelhoBase(c, mes);
   e.hash = hashEspelho(e);
+  const b = calcBanco(c), i = b.meses.findIndex(x => x.mes === mes);
+  if (b.participa && i >= 0) e.banco = { anterior: i ? b.meses[i - 1].saldo : '00:00', mes: b.meses[i].saldoMes, lancamentos: b.meses[i].lancamentos, atual: b.meses[i].saldo };
   const a = assinaturas.filter(x => x.colaboradorId === c.id && x.mes === mes).pop();
   e.assinatura = a ? { em: a.em, valida: a.hash === e.hash, hash: a.hash } : null;
   e.empresa = config.empresa;
@@ -119,7 +144,7 @@ app.post('/api/senha', admin, (req, res) => {
 // ---------- empresa e configurações ----------
 app.get('/api/config', admin, (req, res) => res.json({
   empresa: config.empresa, feriados: config.feriados, limiarFace: config.limiarFace,
-  retencaoFotosDias: config.retencaoFotosDias, urlPublica: config.urlPublica || '',
+  retencaoFotosDias: config.retencaoFotosDias, urlPublica: config.urlPublica || '', prazoBancoMeses: config.prazoBancoMeses,
 }));
 app.post('/api/config', admin, (req, res) => {
   const b = req.body || {};
@@ -137,6 +162,7 @@ app.post('/api/config', admin, (req, res) => {
   if (Array.isArray(b.feriados)) config.feriados = b.feriados.filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f.data)).map(f => ({ data: f.data, nome: String(f.nome || 'Feriado').slice(0, 60) }));
   if (b.limiarFace) config.limiarFace = Math.min(0.6, Math.max(0.3, Number(b.limiarFace)));
   if (b.retencaoFotosDias) config.retencaoFotosDias = Math.max(30, Number(b.retencaoFotosDias) | 0);
+  if (b.prazoBancoMeses) config.prazoBancoMeses = Math.min(12, Math.max(1, Number(b.prazoBancoMeses) | 0));
   if (b.urlPublica !== undefined) config.urlPublica = String(b.urlPublica).trim();
   saveConfig(); res.json({ ok: true });
 });
@@ -157,6 +183,7 @@ app.post('/api/colaboradores', admin, (req, res) => {
   Object.assign(c, {
     nome: b.nome.trim().slice(0, 52), cpf, cargo: String(b.cargo || '').slice(0, 60), admissao: b.admissao || '',
     jornada: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => [d, String(b.jornada?.[d] || '').trim()])),
+    banco: { participa: !!b.banco?.participa, acordoEm: /^\d{4}-\d{2}-\d{2}$/.test(b.banco?.acordoEm || '') ? b.banco.acordoEm : '' },
   });
   if (b.pin) c.pinHash = seg.hashSenha(b.pin);
   saveColab();
@@ -307,12 +334,49 @@ app.post('/api/ajustes', admin, (req, res) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(b.data) || !/^\d{2}:\d{2}$/.test(b.hora)) return res.status(400).json({ erro: 'Data ou hora inválida.' });
     return res.json(reg.ajustar({ tipo: 'inclusao', colaboradorId: b.colaboradorId, data: b.data, hora: b.hora, motivo }));
   }
+  if (b.tipo === 'ocorrencia') {
+    if (!colaboradores.some(c => c.id === b.colaboradorId)) return res.status(404).json({ erro: 'Colaborador não encontrado.' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.data) || !['folga', 'abono'].includes(b.categoria)) return res.status(400).json({ erro: 'Informe a data e o tipo (folga ou abono).' });
+    const c = colaboradores.find(x => x.id === b.colaboradorId);
+    if (b.categoria === 'folga' && !c.banco?.participa) return res.status(400).json({ erro: `${c.nome} não participa do banco de horas.` });
+    if (ocorrencias(c.id)[b.data]) return res.status(400).json({ erro: 'Já existe uma folga ou abono nesse dia. Cancele antes.' });
+    return res.json(reg.ajustar({ tipo: 'ocorrencia', colaboradorId: c.id, data: b.data, categoria: b.categoria, motivo }));
+  }
+  if (b.tipo === 'cancelaOcorrencia') {
+    const o = ocorrencias(b.colaboradorId)[b.data];
+    if (!o) return res.status(404).json({ erro: 'Não há folga ou abono nesse dia.' });
+    return res.json(reg.ajustar({ tipo: 'cancelaOcorrencia', colaboradorId: b.colaboradorId, data: b.data, ocorrenciaId: o.id, motivo }));
+  }
+  if (b.tipo === 'banco') {
+    const c = colaboradores.find(x => x.id === b.colaboradorId);
+    if (!c) return res.status(404).json({ erro: 'Colaborador não encontrado.' });
+    if (!c.banco?.participa) return res.status(400).json({ erro: `${c.nome} não participa do banco de horas.` });
+    const m = String(b.horas || '').match(/^(-?)(\d{1,3}):([0-5]\d)$/);
+    if (!m || !/^\d{4}-\d{2}-\d{2}$/.test(b.data) || !['pagamento', 'saldoInicial', 'ajuste'].includes(b.categoria)) return res.status(400).json({ erro: 'Informe data, tipo e horas no formato HH:MM.' });
+    let minutos = (Number(m[2]) * 60 + Number(m[3])) * (m[1] ? -1 : 1);
+    if (!minutos) return res.status(400).json({ erro: 'Informe as horas.' });
+    if (b.categoria === 'pagamento') {
+      minutos = -Math.abs(minutos);
+      const atual = calcBanco(c), disponivel = (atual.creditoMin || 0) + (atual.vencidosMin || 0);
+      if (-minutos > disponivel) return res.status(400).json({ erro: `Só há ${hhmm(disponivel)} de crédito para pagar.` });
+    }
+    return res.json(reg.ajustar({ tipo: 'banco', colaboradorId: c.id, data: b.data, categoria: b.categoria, minutos, motivo }));
+  }
   res.status(400).json({ erro: 'Tipo de ajuste inválido.' });
 });
 app.get('/api/espelho', admin, (req, res) => {
   const c = colaboradores.find(x => x.id === req.query.colab);
   if (!c || !/^\d{4}-\d{2}$/.test(req.query.mes || '')) return res.status(400).json({ erro: 'Escolha colaborador e mês.' });
   res.json(calcEspelho(c, req.query.mes));
+});
+app.get('/api/banco', admin, (req, res) => res.json(colaboradores.filter(c => c.ativo).map(c => {
+  const b = calcBanco(c);
+  return { id: c.id, nome: c.nome, participa: b.participa, saldo: b.saldo, saldoMin: b.saldoMin, vencidos: b.vencidos, vencidosMin: b.vencidosMin, vencendo: b.vencendo };
+})));
+app.get('/api/banco/:id', admin, (req, res) => {
+  const c = colaboradores.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ erro: 'Colaborador não encontrado.' });
+  res.json({ nome: c.nome, ...calcBanco(c), ocorrencias: Object.values(ocorrencias(c.id)).sort((a, b) => b.data.localeCompare(a.data)) });
 });
 app.get('/api/afd', admin, (req, res) => {
   const { de, ate } = req.query;
@@ -350,6 +414,7 @@ app.get('/api/meu/espelho', colab, (req, res) => {
   const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : partes().data.slice(0, 7);
   res.json(calcEspelho(req.colab, mes));
 });
+app.get('/api/meu/banco', colab, (req, res) => res.json(calcBanco(req.colab)));
 app.get('/api/meu/comprovantes', colab, (req, res) => res.json(reg.registros.filter(r => r.tipo === 7 && r.colaboradorId === req.colab.id).slice(-100).reverse()
   .map(r => ({ nsr: r.nsr, data: r.dataHora.slice(0, 10), hora: r.dataHora.slice(11, 16), link: `/comprovante/${r.nsr}?h=${r.hash.slice(0, 24)}` }))));
 app.post('/api/meu/assinar', colab, (req, res) => {

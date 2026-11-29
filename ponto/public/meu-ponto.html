@@ -25,6 +25,7 @@
         <div class="msg" id="aMsg"></div>
       </div>
     </div>
+    <div class="card noprint" id="cBanco" hidden><h2>Banco de horas</h2><p class="tot" id="banco"></p><p class="mut" id="bVence"></p></div>
     <div class="card noprint"><h2>Meus comprovantes</h2><table><tbody id="comp"></tbody></table></div>
   </div>
 </main>
@@ -42,6 +43,11 @@ function carregar() {
     $('login').hidden = true; $('area').hidden = false; $('sair').hidden = false;
     renderEspelho($('esp'), e);
     $('boxAss').hidden = !!(e.assinatura && e.assinatura.valida);
+    api('/api/meu/banco').then(function (b) {
+      $('cBanco').hidden = !b.participa; if (!b.participa) return;
+      $('banco').innerHTML = 'Saldo: <b>' + b.saldo + '</b>' + (b.vencidosMin ? ' · Vencidas a receber como extra: <b>' + b.vencidos + '</b>' : '');
+      $('bVence').textContent = b.vencendo.length ? 'Vencem em breve: ' + b.vencendo.map(function (v) { return v.horas + ' até ' + v.vence.split("-").reverse().join("/"); }).join(', ') : 'Horas a mais devem ser compensadas em até ' + b.prazoMeses + ' meses.';
+    });
     return api('/api/meu/comprovantes');
   }).then(function (l) {
     $('comp').innerHTML = l.map(function (c) { return '<tr><td>' + c.data.split('-').reverse().join('/') + '</td><td>' + c.hora + '</td><td>NSR ' + c.nsr + '</td><td><a href="' + c.link + '" target="_blank">Abrir</a></td></tr>'; }).join('') || '<tr><td class="mut">Nenhum registro.</td></tr>';

@@ -15,7 +15,8 @@ function noturno(ini, fim) {
   return sobre(0, 300) + sobre(1320, 1440);
 }
 
-function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = [], tolerancia = { diaria: 10 } }) {
+// ocorrencias: { 'AAAA-MM-DD': { categoria: 'folga' | 'abono', motivo } }
+function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = [], ocorrencias = {}, tolerancia = { diaria: 10 } }) {
   const [ano, m] = mes.split('-').map(Number);
   const nDias = new Date(Date.UTC(ano, m, 0)).getUTCDate();
   const porDia = {};
@@ -32,7 +33,9 @@ function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = 
     const validas = lista.filter(x => !x.desconsiderada).map(x => min(x.hora));
     // não cobra dias futuros, antes da admissão ou depois do desligamento
     const foraDoContrato = data > hoje || (colaborador.admissao && data < colaborador.admissao) || (colaborador.desligadoEm && data > colaborador.desligadoEm.slice(0, 10));
-    const prev = feriado || foraDoContrato ? 0 : previsto(colaborador.jornada?.[dow]);
+    const oc = ocorrencias[data];
+    // abono (atestado, etc.): o dia não é cobrado. Folga compensatória: o dia é cobrado e sai do banco de horas
+    const prev = feriado || foraDoContrato || oc?.categoria === 'abono' ? 0 : previsto(colaborador.jornada?.[dow]);
     const alertas = [];
     let trab = 0, not = 0, maiorIntervalo = 0;
     for (let i = 0; i + 1 < validas.length; i += 2) {
@@ -49,7 +52,7 @@ function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = 
       if (ultimaSaidaAnterior != null && inicio - ultimaSaidaAnterior < 660) alertas.push('Menos de 11h entre jornadas (art. 66)');
       if (validas.length >= 2) ultimaSaidaAnterior = (d - 1) * 1440 + validas[validas.length - (validas.length % 2 ? 2 : 1)];
     }
-    if (!validas.length && prev > 0) alertas.push('Sem marcações');
+    if (!validas.length && prev > 0 && !oc) alertas.push('Sem marcações');
 
     // Art. 58 §1º: variações de até 10 min no dia não são computadas (nem como extra, nem como desconto)
     let saldo = trab - prev;
@@ -59,6 +62,7 @@ function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = 
     if (saldo > 0) tot.extras += saldo; else tot.debitos -= saldo;
     dias.push({
       data, dia: DIAS[dow], feriado: feriado?.nome || null, marcacoes: lista,
+      ocorrencia: oc ? { categoria: oc.categoria, motivo: oc.motivo } : null,
       trabalhado: hhmm(trab), previsto: hhmm(prev), saldo: hhmm(saldo), saldoMin: saldo,
       noturno: not ? hhmm(not * 60 / 52.5) : '', alertas,
     });
@@ -66,6 +70,7 @@ function espelho({ colaborador, marcacoes, mes, hoje = '9999-12-31', feriados = 
   return {
     colaborador: { id: colaborador.id, nome: colaborador.nome, cpf: colaborador.cpf, cargo: colaborador.cargo, admissao: colaborador.admissao },
     mes, dias,
+    extrasMin: tot.extras, debitosMin: tot.debitos,
     totais: {
       trabalhado: hhmm(tot.trabalhado), previsto: hhmm(tot.previsto), extras: hhmm(tot.extras),
       debitos: hhmm(tot.debitos), saldo: hhmm(tot.extras - tot.debitos), noturnoReduzido: hhmm(tot.noturno * 60 / 52.5),
