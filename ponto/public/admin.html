@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponto Eletrônico</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="noprint" style="display:flex;justify-content:space-between;align-items:center"><h1>⏱️ Ponto Eletrônico</h1><button class="sec" id="sair" style="color:#fff;border-color:#fff8">Sair</button></header>
+<main>
+<nav class="tabs" id="tabs">
+  <button data-t="hoje" class="on">Hoje</button><button data-t="marc">Marcações</button><button data-t="esp">Espelho</button>
+  <button data-t="colab">Colaboradores</button><button data-t="rel">Relógio</button><button data-t="emp">Empresa e arquivos</button>
+</nav>
+
+<section data-s="hoje">
+  <div class="card"><h2>Hoje</h2><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Última marcação</th><th>Marcações</th></tr></thead><tbody id="hoje"></tbody></table>
+  <p class="mut" id="integ"></p></div>
+</section>
+
+<section data-s="marc" hidden>
+  <div class="card"><h2>Marcações</h2>
+    <div class="row"><div><label>De</label><input type="date" id="mDe"></div><div><label>Até</label><input type="date" id="mAte"></div>
+      <div><label>Colaborador</label><select id="mColab"></select></div><div style="align-self:end"><button id="mBusca">Buscar</button></div></div>
+    <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Data</th><th>Hora</th><th>Colaborador</th><th>Como</th><th>Foto</th><th>NSR</th><th></th></tr></thead><tbody id="mLista"></tbody></table></div>
+    <p class="mut">As marcações nunca são alteradas nem apagadas (Portaria 671/2021). Para corrigir, desconsidere a marcação ou inclua outra, sempre com justificativa: o ajuste aparece no espelho.</p>
+  </div>
+  <div class="card"><h2>Incluir marcação (esquecimento, falta de energia…)</h2>
+    <div class="row"><div><label>Colaborador</label><select id="iColab"></select></div><div><label>Data</label><input type="date" id="iData"></div><div><label>Hora</label><input type="time" id="iHora"></div></div>
+    <label>Justificativa</label><input type="text" id="iMotivo" placeholder="Ex.: esqueceu de registrar a saída; confirmado pelo colaborador">
+    <button class="big" id="iOk">Incluir marcação</button><div class="msg" id="iMsg"></div>
+  </div>
+</section>
+
+<section data-s="esp" hidden>
+  <div class="card"><h2>Espelho de ponto</h2>
+    <div class="row noprint"><div><label>Colaborador</label><select id="eColab"></select></div><div><label>Mês</label><input type="month" id="eMes"></div>
+      <div style="align-self:end"><button id="eGera">Gerar</button> <button class="sec" onclick="print()">Imprimir / PDF</button></div></div>
+    <div id="eOut" style="margin-top:14px"></div>
+  </div>
+</section>
+
+<section data-s="colab" hidden>
+  <div class="card"><h2>Colaboradores</h2><table><thead><tr><th>Nome</th><th>CPF</th><th>Rosto</th><th>PIN</th><th></th></tr></thead><tbody id="cLista"></tbody></table></div>
+  <div class="card"><h2 id="cTitulo">Novo colaborador</h2>
+    <input type="hidden" id="cId">
+    <div class="row"><div><label>Nome completo</label><input type="text" id="cNome"></div><div><label>CPF</label><input type="text" id="cCpf" inputmode="numeric"></div></div>
+    <div class="row"><div><label>Cargo</label><input type="text" id="cCargo"></div><div><label>Admissão</label><input type="date" id="cAdm"></div>
+      <div><label>PIN (4 a 6 números)</label><input type="password" id="cPin" inputmode="numeric" autocomplete="new-password" placeholder="deixe vazio para manter"></div></div>
+    <label>Jornada (faixas separadas por espaço, ex.: 08:00-12:00 13:00-17:48)</label>
+    <div class="jor" id="cJor"></div>
+    <div class="row" style="margin-top:14px"><button id="cSalva">Salvar</button><button class="sec" id="cNovo">Limpar</button></div>
+    <div class="msg" id="cMsg"></div>
+  </div>
+</section>
+
+<section data-s="rel" hidden>
+  <div class="card"><h2>Relógio de ponto (tablet ou celular da loja)</h2>
+    <div class="grid"><div class="qr"><img id="rQr" alt=""><br><a id="rLink" target="_blank"></a></div>
+    <div><ol class="mut" style="padding-left:18px">
+      <li>No tablet, abra o <b>Chrome</b> e escaneie o QR ao lado (ou digite o link).</li>
+      <li>O endereço precisa ser <b>https://</b> para a câmera funcionar. Na primeira vez o Chrome avisa que o certificado não é confiável: toque em <b>Avançado → Continuar</b>.</li>
+      <li>Permita o uso da câmera e toque em ⛶ para tela cheia. Deixe o tablet na tomada, num suporte na altura do rosto.</li>
+      <li>Para tirar a autorização de um aparelho (perdido, trocado), gere um novo link.</li>
+    </ol>
+    <button class="del" id="rNovo">Gerar novo link (desautoriza o aparelho atual)</button></div></div>
+  </div>
+</section>
+
+<section data-s="emp" hidden>
+  <div class="card"><h2>Dados do empregador (saem no comprovante, espelho e AFD)</h2>
+    <div class="row"><div><label>Tipo</label><select id="xTipo"><option value="cnpj">CNPJ</option><option value="cpf">CPF</option></select></div>
+      <div><label>CNPJ / CPF</label><input type="text" id="xDoc"></div><div><label>CNO / CAEPF (se houver)</label><input type="text" id="xCno"></div></div>
+    <label>Razão social / nome</label><input type="text" id="xRazao">
+    <label>Local da prestação de serviço (endereço)</label><input type="text" id="xLocal">
+    <div class="row"><div><label>CPF do responsável pelo cadastro</label><input type="text" id="xResp"></div><div><label>Registro do programa no INPI (REP-P)</label><input type="text" id="xInpi"></div></div>
+    <div class="row"><div><label>Desenvolvedor do programa: tipo</label><select id="xDevTipo"><option value="cnpj">CNPJ</option><option value="cpf">CPF</option></select></div><div><label>CNPJ / CPF do desenvolvedor</label><input type="text" id="xDevDoc"></div></div>
+    <label>Feriados (um por linha: AAAA-MM-DD Nome)</label><textarea id="xFer" rows="5" placeholder="2026-12-25 Natal"></textarea>
+    <div class="row"><div><label>Rigor do reconhecimento (0,30 rigoroso – 0,60 tolerante)</label><input type="number" step="0.01" id="xLim"></div>
+      <div><label>Guardar fotos das marcações por (dias)</label><input type="number" id="xRet"></div>
+      <div><label>Endereço público (opcional, ex.: https://ponto.minhaloja.com.br)</label><input type="text" id="xUrl"></div></div>
+    <button class="big" id="xSalva">Salvar</button><div class="msg" id="xMsg"></div>
+  </div>
+  <div class="card"><h2>Arquivos para fiscalização</h2>
+    <div class="row"><div><label>De</label><input type="date" id="aDe"></div><div><label>Até</label><input type="date" id="aAte"></div><div style="align-self:end"><button id="aAfd">Baixar AFD</button></div></div>
+    <p class="mut">AFD no leiaute do Anexo V da Portaria 671/2021. Para ter validade como REP-P, o arquivo deve ser assinado digitalmente (certificado ICP-Brasil da empresa) — veja o README.</p>
+    <button class="sec" id="aInt">Verificar integridade dos registros</button> <span class="msg" id="aMsg"></span>
+  </div>
+  <div class="card"><h2>Senha do painel</h2>
+    <div class="row"><div><label>Senha atual</label><input type="password" id="sAt"></div><div><label>Nova senha</label><input type="password" id="sNo"></div></div>
+    <button class="big" id="sOk">Trocar senha</button><div class="msg" id="sMsg"></div>
+  </div>
+</section>
+</main>
+
+<dialog id="dRosto">
+  <h3 style="margin-top:0">Cadastrar rosto — <span id="dNome"></span></h3>
+  <div class="cam"><video id="dVideo" autoplay muted playsinline></video></div>
+  <p class="mut" id="dAviso">Posicione o rosto de frente, com boa luz, sem boné nem óculos escuros.</p>
+  <label style="display:flex;gap:8px;align-items:flex-start;color:var(--tx)"><input type="checkbox" id="dCons" style="margin-top:4px">
+    <span>O colaborador leu e assinou o <a href="#" id="dTermo">termo de consentimento</a> para uso da biometria facial (LGPD, art. 11).</span></label>
+  <div class="row" style="margin-top:12px"><button class="sec" id="dFecha">Cancelar</button><button id="dCap">Capturar</button></div>
+</dialog>
+<dialog id="dFoto"><img id="fImg" style="width:100%;border-radius:8px"><p class="mut" id="fInfo"></p><button class="sec" onclick="this.closest('dialog').close()">Fechar</button></dialog>
+
+<script src="/face.js"></script>
+<script src="/espelho.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var colabs = [], DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function api(u, b, m) {
+  return fetch(u, { method: m || (b ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
+    .then(function (r) { if (r.status === 401) { location.replace('/login.html'); throw new Error('Faça login.'); }
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Erro'); return j; }); });
+}
+function msg(el, t, ok) { el.textContent = t; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+var hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function dataBr(d) { return d.split('-').reverse().join('/'); }
+
+// Abas
+document.querySelectorAll('#tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('section[data-s]').forEach(function (s) { s.hidden = s.dataset.s !== b.dataset.t; });
+    ({ hoje: carregaHoje, marc: buscaMarc, rel: carregaRel, emp: carregaConfig })[b.dataset.t] && ({ hoje: carregaHoje, marc: buscaMarc, rel: carregaRel, emp: carregaConfig })[b.dataset.t]();
+  };
+});
+$('sair').onclick = function () { api('/api/logout', {}).then(function () { location.replace('/login.html'); }); };
+
+// Hoje
+function carregaHoje() {
+  api('/api/hoje').then(function (l) {
+    $('hoje').innerHTML = l.map(function (c) {
+      return '<tr><td>' + esc(c.nome) + '</td><td><span class="pill ' + (c.presente ? 'on' : '') + '">' + (c.presente ? 'Trabalhando' : c.quantidade ? 'Saiu' : 'Ainda não chegou') + '</span></td><td>' + (c.ultima || '—') + '</td><td>' + c.quantidade + '</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="mut">Cadastre os colaboradores na aba Colaboradores.</td></tr>';
+  });
+  api('/api/integridade').then(function (r) { $('integ').textContent = r.ok ? '🔒 Registros íntegros (' + r.marcacoes + ' marcações).' : '⚠️ ' + r.erro; });
+}
+
+// Colaboradores
+function opcoes(sel, todos) { sel.innerHTML = (todos ? '<option value="">Todos</option>' : '') + colabs.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + (c.ativo ? '' : ' (desligado)') + '</option>'; }).join(''); }
+function carregaColabs() {
+  return api('/api/colaboradores').then(function (l) {
+    colabs = l; opcoes($('mColab'), true); opcoes($('iColab')); opcoes($('eColab'));
+    $('cLista').innerHTML = l.map(function (c) {
+      return '<tr><td>' + esc(c.nome) + (c.ativo ? '' : ' <span class="pill">desligado</span>') + '</td><td>' + c.cpf + '</td><td>' + (c.temRosto ? '<span class="pill on">ok</span>' : '<span class="pill warn">falta</span>') +
+        '</td><td>' + (c.temPin ? '✔' : '—') + '</td><td class="acts" style="margin:0">' + (c.ativo ? '<button data-ed="' + c.id + '">Editar</button><button data-ro="' + c.id + '">Cadastrar rosto</button>' +
+        (c.temRosto ? '<button class="sec" data-rr="' + c.id + '">Apagar rosto</button>' : '') + '<button class="del" data-de="' + c.id + '">Desligar</button>' : '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="mut">Nenhum colaborador.</td></tr>';
+  });
+}
+$('cJor').innerHTML = DIAS.map(function (d, i) { return '<b>' + d + '</b><input type="text" data-dia="' + i + '">'; }).join('');
+function preencheForm(c) {
+  c = c || { jornada: { 1: '08:00-12:00 13:00-17:48', 2: '08:00-12:00 13:00-17:48', 3: '08:00-12:00 13:00-17:48', 4: '08:00-12:00 13:00-17:48', 5: '08:00-12:00 13:00-17:48', 6: '', 0: '' } };
+  $('cId').value = c.id || ''; $('cNome').value = c.nome || ''; $('cCpf').value = c.cpf || ''; $('cCargo').value = c.cargo || ''; $('cAdm').value = c.admissao || ''; $('cPin').value = '';
+  document.querySelectorAll('[data-dia]').forEach(function (i) { i.value = (c.jornada || {})[i.dataset.dia] || ''; });
+  $('cTitulo').textContent = c.id ? 'Editar: ' + c.nome : 'Novo colaborador'; $('cMsg').textContent = '';
+}
+preencheForm();
+$('cNovo').onclick = function () { preencheForm(); };
+$('cSalva').onclick = function () {
+  var j = {}; document.querySelectorAll('[data-dia]').forEach(function (i) { j[i.dataset.dia] = i.value; });
+  api('/api/colaboradores', { id: $('cId').value || undefined, nome: $('cNome').value, cpf: $('cCpf').value, cargo: $('cCargo').value, admissao: $('cAdm').value, pin: $('cPin').value || undefined, jornada: j })
+    .then(function (c) { msg($('cMsg'), 'Salvo.' + (c.temRosto ? '' : ' Agora cadastre o rosto.'), true); preencheForm(c); return carregaColabs(); })
+    .catch(function (e) { msg($('cMsg'), e.message); });
+};
+$('cLista').onclick = function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  var c = colabs.find(function (x) { return x.id === (b.dataset.ed || b.dataset.ro || b.dataset.rr || b.dataset.de); });
+  if (b.dataset.ed) { preencheForm(c); $('cNome').scrollIntoView({ behavior: 'smooth' }); }
+  if (b.dataset.ro) abreRosto(c);
+  if (b.dataset.rr && confirm('Apagar a biometria facial de ' + c.nome + '?')) api('/api/colaboradores/' + c.id + '/rosto', null, 'DELETE').then(carregaColabs);
+  if (b.dataset.de && confirm('Desligar ' + c.nome + '? As marcações continuam guardadas; a biometria é apagada.')) api('/api/colaboradores/' + c.id + '/desligar', {}).then(carregaColabs);
+};
+
+// Cadastro do rosto: 5 leituras em sequência
+var rostoColab = null, stream = null;
+function abreRosto(c) {
+  rostoColab = c; $('dNome').textContent = c.nome; $('dCons').checked = false; $('dAviso').textContent = 'Carregando câmera…';
+  $('dTermo').href = '/termo.html?nome=' + encodeURIComponent(c.nome) + '&cpf=' + c.cpf; $('dTermo').target = '_blank';
+  $('dRosto').showModal();
+  Face.camera($('dVideo')).then(function () { stream = $('dVideo').srcObject; return Face.carregar(); })
+    .then(function () { $('dAviso').textContent = 'Posicione o rosto de frente, com boa luz, e toque em Capturar.'; })
+    .catch(function (e) { $('dAviso').textContent = e.message; });
+}
+function fechaRosto() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; $('dRosto').close(); }
+$('dFecha').onclick = fechaRosto;
+$('dCap').onclick = function () {
+  if (!$('dCons').checked) return $('dAviso').textContent = 'Marque a confirmação do termo de consentimento.';
+  var lidos = [], tent = 0, v = $('dVideo'); $('dCap').disabled = true;
+  (function passo() {
+    if (lidos.length >= 5 || tent > 40) {
+      $('dCap').disabled = false;
+      if (lidos.length < 5) return $('dAviso').textContent = 'Não consegui ler o rosto. Melhore a iluminação e tente de novo.';
+      return api('/api/colaboradores/' + rostoColab.id + '/rosto', { descritores: lidos, consentimento: true })
+        .then(function () { fechaRosto(); carregaColabs(); alert('Rosto de ' + rostoColab.nome + ' cadastrado.'); })
+        .catch(function (e) { $('dAviso').textContent = e.message; });
+    }
+    tent++;
+    Face.ler(v).then(function (r) {
+      if (r && r.tamanho > 0.2) lidos.push(r.descritor);
+      $('dAviso').textContent = 'Lendo… ' + lidos.length + '/5 — mexa levemente a cabeça';
+      setTimeout(passo, 250);
+    });
+  })();
+};
+
+// Marcações
+$('mDe').value = hoje.slice(0, 8) + '01'; $('mAte').value = hoje;
+function buscaMarc() {
+  api('/api/marcacoes?de=' + $('mDe').value + '&ate=' + $('mAte').value + '&colab=' + $('mColab').value).then(function (l) {
+    $('mLista').innerHTML = l.map(function (m) {
+      if (m.ajusteId) return '<tr><td>' + dataBr(m.data) + '</td><td><i>' + m.hora + '</i></td><td>' + esc(m.nome) + '</td><td colspan="3"><span class="pill warn">incluída</span> ' + esc(m.inclusao) + '</td><td></td></tr>';
+      return '<tr><td>' + dataBr(m.data) + '</td><td>' + (m.desconsiderada ? '<s>' + m.hora + '</s>' : m.hora) + '</td><td>' + esc(m.nome) + '</td><td>' +
+        (m.metodo === 'face' ? 'Rosto' : 'PIN') + '</td><td>' + (m.foto ? '<img class="foto" loading="lazy" src="/api/foto/' + m.nsr + '" data-nsr="' + m.nsr + '" data-info="' + esc(m.nome + ' — ' + dataBr(m.data) + ' ' + m.hora + (m.distancia ? ' — semelhança ' + Math.round((1 - m.distancia) * 100) + '%' : '')) + '">' : '—') +
+        '</td><td>' + m.nsr + '</td><td>' + (m.desconsiderada ? '<span class="mut">desconsiderada: ' + esc(m.desconsiderada) + '</span>' : '<button class="sec" data-dc="' + m.nsr + '">Desconsiderar</button>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="mut">Nenhuma marcação no período.</td></tr>';
+  });
+}
+$('mBusca').onclick = buscaMarc;
+$('mLista').onclick = function (ev) {
+  var img = ev.target.closest('img.foto');
+  if (img) { $('fImg').src = img.src; $('fInfo').textContent = img.dataset.info; return $('dFoto').showModal(); }
+  var b = ev.target.closest('[data-dc]'); if (!b) return;
+  var motivo = prompt('Justificativa para desconsiderar a marcação NSR ' + b.dataset.dc + ':'); if (!motivo) return;
+  api('/api/ajustes', { tipo: 'desconsiderar', nsr: Number(b.dataset.dc), motivo: motivo }).then(buscaMarc).catch(function (e) { alert(e.message); });
+};
+$('iData').value = hoje;
+$('iOk').onclick = function () {
+  api('/api/ajustes', { tipo: 'inclusao', colaboradorId: $('iColab').value, data: $('iData').value, hora: $('iHora').value, motivo: $('iMotivo').value })
+    .then(function () { msg($('iMsg'), 'Marcação incluída.', true); $('iMotivo').value = ''; buscaMarc(); }).catch(function (e) { msg($('iMsg'), e.message); });
+};
+
+// Espelho
+$('eMes').value = hoje.slice(0, 7);
+$('eGera').onclick = function () {
+  api('/api/espelho?colab=' + $('eColab').value + '&mes=' + $('eMes').value).then(function (e) { renderEspelho($('eOut'), e); }).catch(function (e) { $('eOut').textContent = e.message; });
+};
+
+// Relógio
+function carregaRel() { api('/api/relogio/link').then(function (r) { $('rQr').src = r.qr; $('rLink').href = r.url; $('rLink').textContent = r.url; }); }
+$('rNovo').onclick = function () { if (confirm('O aparelho atual deixará de registrar o ponto até abrir o novo link. Continuar?')) api('/api/relogio/novo-token', {}).then(carregaRel); };
+
+// Empresa
+function carregaConfig() {
+  api('/api/config').then(function (c) {
+    var e = c.empresa || {};
+    $('xTipo').value = e.tipoId || 'cnpj'; $('xDoc').value = e.documento || ''; $('xCno').value = e.cno || ''; $('xRazao').value = e.razaoSocial || '';
+    $('xLocal').value = e.local || ''; $('xResp').value = e.cpfResponsavel || ''; $('xInpi').value = e.registroInpi || '';
+    $('xDevTipo').value = e.desenvolvedorTipoId || 'cnpj'; $('xDevDoc').value = e.desenvolvedorDocumento || '';
+    $('xFer').value = c.feriados.map(function (f) { return f.data + ' ' + f.nome; }).join('\n');
+    $('xLim').value = c.limiarFace; $('xRet').value = c.retencaoFotosDias; $('xUrl').value = c.urlPublica;
+  });
+}
+$('xSalva').onclick = function () {
+  var fer = $('xFer').value.split('\n').map(function (l) { var m = l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/); return m && { data: m[1], nome: m[2] }; }).filter(Boolean);
+  api('/api/config', { empresa: { tipoId: $('xTipo').value, documento: $('xDoc').value, cno: $('xCno').value, razaoSocial: $('xRazao').value, local: $('xLocal').value,
+    cpfResponsavel: $('xResp').value, registroInpi: $('xInpi').value, desenvolvedorTipoId: $('xDevTipo').value, desenvolvedorDocumento: $('xDevDoc').value },
+    feriados: fer, limiarFace: $('xLim').value, retencaoFotosDias: $('xRet').value, urlPublica: $('xUrl').value })
+    .then(function () { msg($('xMsg'), 'Salvo.', true); }).catch(function (e) { msg($('xMsg'), e.message); });
+};
+$('aDe').value = hoje.slice(0, 8) + '01'; $('aAte').value = hoje;
+$('aAfd').onclick = function () { location.href = '/api/afd?de=' + $('aDe').value + '&ate=' + $('aAte').value; };
+$('aInt').onclick = function () { api('/api/integridade').then(function (r) { msg($('aMsg'), r.ok ? 'Tudo certo: ' + r.total + ' registros, sequência e hashes conferem.' : r.erro, r.ok); }); };
+$('sOk').onclick = function () { api('/api/senha', { atual: $('sAt').value, nova: $('sNo').value }).then(function () { msg($('sMsg'), 'Senha trocada.', true); }).catch(function (e) { msg($('sMsg'), e.message); }); };
+
+carregaColabs().then(carregaHoje);
+</script>
+</body>
+</html>

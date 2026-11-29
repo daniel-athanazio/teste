@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu ponto</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="noprint" style="display:flex;justify-content:space-between;align-items:center"><h1>⏱️ Meu ponto</h1><button class="sec" id="sair" hidden style="color:#fff;border-color:#fff8">Sair</button></header>
+<main>
+  <div class="card" id="login" style="max-width:420px;margin:32px auto" hidden>
+    <h2>Entrar</h2>
+    <label>CPF</label><input type="text" id="cpf" inputmode="numeric" autocomplete="username">
+    <label>PIN</label><input type="password" id="pin" inputmode="numeric" autocomplete="current-password">
+    <button class="big" id="entrar">Entrar</button><div class="msg" id="lMsg"></div>
+  </div>
+  <div id="area" hidden>
+    <div class="card"><h2>Espelho de ponto</h2>
+      <div class="row noprint"><div><label>Mês</label><input type="month" id="mes"></div><div style="align-self:end"><button class="sec" onclick="print()">Imprimir / PDF</button></div></div>
+      <div id="esp" style="margin-top:14px"></div>
+      <div class="noprint" id="boxAss" style="margin-top:12px">
+        <label>Confira as marcações. Para assinar eletronicamente o espelho deste mês, digite seu PIN:</label>
+        <div class="row"><input type="password" id="pinAss" inputmode="numeric"><button id="assinar">Estou de acordo e assino</button></div>
+        <div class="msg" id="aMsg"></div>
+      </div>
+    </div>
+    <div class="card noprint"><h2>Meus comprovantes</h2><table><tbody id="comp"></tbody></table></div>
+  </div>
+</main>
+<script src="/espelho.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+function api(u, b) {
+  return fetch(u, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.erro || 'Erro'); e.status = r.status; throw e; } return j; }); });
+}
+function msg(el, t, ok) { el.textContent = t; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+$('mes').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 7);
+function carregar() {
+  return api('/api/meu/espelho?mes=' + $('mes').value).then(function (e) {
+    $('login').hidden = true; $('area').hidden = false; $('sair').hidden = false;
+    renderEspelho($('esp'), e);
+    $('boxAss').hidden = !!(e.assinatura && e.assinatura.valida);
+    return api('/api/meu/comprovantes');
+  }).then(function (l) {
+    $('comp').innerHTML = l.map(function (c) { return '<tr><td>' + c.data.split('-').reverse().join('/') + '</td><td>' + c.hora + '</td><td>NSR ' + c.nsr + '</td><td><a href="' + c.link + '" target="_blank">Abrir</a></td></tr>'; }).join('') || '<tr><td class="mut">Nenhum registro.</td></tr>';
+  }).catch(function (e) { if (e.status === 401) { $('login').hidden = false; $('area').hidden = true; $('sair').hidden = true; } });
+}
+$('entrar').onclick = function () { api('/api/meu/login', { cpf: $('cpf').value, pin: $('pin').value }).then(carregar).catch(function (e) { msg($('lMsg'), e.message); }); };
+$('mes').onchange = carregar;
+$('assinar').onclick = function () { api('/api/meu/assinar', { mes: $('mes').value, pin: $('pinAss').value }).then(function () { $('pinAss').value = ''; carregar(); }).catch(function (e) { msg($('aMsg'), e.message); }); };
+$('sair').onclick = function () { api('/api/meu/sair', {}).then(function () { location.reload(); }); };
+carregar();
+</script>
+</body>
+</html>
