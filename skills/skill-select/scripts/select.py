@@ -9,7 +9,7 @@ hasattr(signal, 'SIGPIPE') and signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 HOME = Path.home() / ".claude"
 SKILLS, POOL = HOME / "skills", HOME / "skills-disabled" / ".select"
 CFG = json.loads((Path(__file__).resolve().parents[1] / "profiles.json").read_text(encoding='utf-8'))
-SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "vendor", "target"}
+SKIP = {".git", ".claude", "skills-disabled", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "vendor", "target"}
 SRC = {".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".rb", ".php", ".cs", ".kt", ".swift", ".vue"}
 
 def scan(root):
