@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Instala token-diet + skill-select no Claude Code (~/.claude). Idempotente.
 set -euo pipefail
-REPO="${TOKEN_DIET_REPO:-https://github.com/daniel-athanazio/claude-token-diet}"
-BRANCH="${TOKEN_DIET_BRANCH:-main}"
+REPO="${TOKEN_DIET_REPO:-https://github.com/daniel-athanazio/teste}"
+BRANCH="${TOKEN_DIET_BRANCH:-token-diet}"
 C="$HOME/.claude"; mkdir -p "$C/skills"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 if [ ! -d "$SRC/skills/skill-select" ]; then

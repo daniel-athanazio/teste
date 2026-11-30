@@ -7,7 +7,7 @@ Reduz o consumo de tokens do Claude Code:
 
 ## Instalar
 ```bash
-curl -fsSL https://raw.githubusercontent.com/daniel-athanazio/claude-token-diet/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/daniel-athanazio/teste/token-diet/install.sh | bash
 ```
 Nuvem (claude.ai/code): cole a mesma linha no *setup script* do ambiente.
 
