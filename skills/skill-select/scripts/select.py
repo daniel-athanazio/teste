@@ -43,8 +43,9 @@ def apply(want):
     POOL.mkdir(parents=True, exist_ok=True)
     enable(want)
     for n in active() - want:
-        if not (POOL / n).exists():
-            shutil.move(str(SKILLS / n), POOL / n); print("-", n)
+        if (POOL / n).exists():
+            shutil.rmtree(POOL / n)  # cópia antiga; fica a mais nova
+        shutil.move(str(SKILLS / n), POOL / n); print("-", n)
 
 def need(text):
     words = set(re.findall(r"\w{3,}", text.lower()))
@@ -56,6 +57,12 @@ def need(text):
     pick = {n for s, n in best[:3] if s > 0}
     enable(pick) if pick else print("nenhuma skill inativa combina com:", text)
 
+def log(a):
+    import time
+    with open(HOME / "skill-select.log", "a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(a) or 'auto'} "
+                f"dir={os.environ.get('CLAUDE_PROJECT_DIR', os.getcwd())} ativas={len(active())}\n")
+
 def main(a):
     if not a:              apply(wanted(Path(os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd()))))
     elif a[0] == "--need": need(" ".join(a[1:]))
@@ -63,4 +70,4 @@ def main(a):
     if not a or a[0] in ("--show",):
         print("ativas:", ", ".join(sorted(active())))
         print("inativas:", len(inactive()))
-main(sys.argv[1:])
+main(sys.argv[1:]); log(sys.argv[1:])
