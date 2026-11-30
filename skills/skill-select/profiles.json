@@ -1,0 +1,19 @@
+{
+  "core": ["token-diet", "skill-select", "ponytail", "debugging-and-error-recovery", "git-workflow-and-versioning"],
+  "profiles": [
+    {"if": ["package.json", "*.html", "*.tsx", "*.jsx", "*.vue", "*.svelte", "*.css"],
+     "use": ["frontend-ui-engineering", "accessibility", "web-design-guidelines", "browser-testing-with-devtools", "performance-optimization"]},
+    {"if": ["requirements.txt", "pyproject.toml", "go.mod", "pom.xml", "build.gradle", "Gemfile", "composer.json", "Cargo.toml", "*.sql", "openapi.*", "*.csproj"],
+     "use": ["api-and-interface-design", "security-and-hardening", "observability-and-instrumentation"]},
+    {"if": ["tests", "test", "spec", "__tests__", "*.test.*", "*_test.*", "*.spec.*", "test_*.py"], "use": ["tdd"]},
+    {"if": [".github", ".gitlab-ci.yml", "Jenkinsfile", ".circleci"], "use": ["ci-cd-and-automation"]},
+    {"if": ["Dockerfile", "docker-compose*", "vercel.json", "fly.toml", "netlify.toml", "Procfile"], "use": ["shipping-and-launch"]},
+    {"if": ["graphify-out"], "use": ["graphify"]},
+    {"if": ["adr", "docs"], "use": ["documentation-and-adrs"]},
+    {"if": ["CONSTRAINTS.md"], "use": ["constraint-driven-development"]},
+    {"if": ["SPEC.md", "spec.md", "specs"], "use": ["spec-driven-development", "planning-and-task-breakdown"]},
+    {"if": ["strix_runs"], "use": ["fix-security-vulnerabilities-with-strix", "penetration-testing-with-strix"]},
+    {"if": ["replica", "recon.md"], "use": ["replica-recon", "replica-architect", "replica-design", "replica-build", "replica-backend", "replica-test", "replica-diff"]},
+    {"if": ["@big"], "use": ["codebase-design", "code-simplification", "code-review-and-quality"]}
+  ]
+}

@@ -1,0 +1,6 @@
+# Uma skill por linha para desativar. Remova a linha para manter.
+# Duplicadas de outras skills:
+test-driven-development
+code-review-skill
+grill-me
+ponytail-audit
