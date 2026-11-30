@@ -6,6 +6,11 @@ Reduz o consumo de tokens do Claude Code:
 - Hook do **RTK** (se instalado) e compactação automática em 60% do contexto.
 
 ## Instalar
+Windows (Prompt de Comando ou PowerShell; precisa do Python 3):
+```
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/daniel-athanazio/teste/token-diet/install.ps1 | iex"
+```
+macOS / Linux:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/daniel-athanazio/teste/token-diet/install.sh | bash
 ```

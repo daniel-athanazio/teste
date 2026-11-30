@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """skill-select: deixa ativas só as skills que o projeto precisa."""
 import fnmatch, json, os, re, shutil, signal, sys
+if '--quiet' in sys.argv:
+    sys.argv.remove('--quiet'); sys.stdout = open(os.devnull, 'w')
 from pathlib import Path
-signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+hasattr(signal, 'SIGPIPE') and signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
 HOME = Path.home() / ".claude"
 SKILLS, POOL = HOME / "skills", HOME / "skills-disabled" / ".select"
-CFG = json.loads((Path(__file__).resolve().parents[1] / "profiles.json").read_text())
+CFG = json.loads((Path(__file__).resolve().parents[1] / "profiles.json").read_text(encoding='utf-8'))
 SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "vendor", "target"}
 SRC = {".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".rb", ".php", ".cs", ".kt", ".swift", ".vue"}
 
@@ -48,7 +50,7 @@ def need(text):
     words = set(re.findall(r"\w{3,}", text.lower()))
     def score(n):
         f = POOL / n / "SKILL.md"
-        body = (n.replace("-", " ") + " " + f.read_text()[:600]).lower()
+        body = (n.replace("-", " ") + " " + f.read_text(encoding='utf-8')[:600]).lower()
         return sum(w in body for w in words)
     best = sorted(((score(n), n) for n in inactive()), reverse=True)
     pick = {n for s, n in best[:3] if s > 0}

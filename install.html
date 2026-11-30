@@ -23,8 +23,15 @@ ul{margin:0;padding-left:1.2em;color:var(--muted)}
   <p>Instala as skills <b>skill-select</b> e <b>token-diet</b> no Claude Code. Assim, cada sessão carrega só as skills de que o projeto precisa. Também ativa o hook do RTK e a compactação automática.</p>
 
   <section>
-    <h2>Qualquer computador</h2>
-    <p>Copie e cole no terminal (macOS, Linux ou WSL).</p>
+    <h2>Windows</h2>
+    <p>Precisa do Python 3. Copie o comando, cole no Prompt de Comando ou no PowerShell e aperte Enter. Cole só o comando, nada mais.</p>
+    <pre id="cmd0">powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/daniel-athanazio/teste/token-diet/install.ps1 | iex"</pre>
+    <button id="b0" data-t="cmd0">Copiar comando para Windows</button>
+  </section>
+
+  <section>
+    <h2>macOS e Linux</h2>
+    <p>Copie e cole no terminal.</p>
     <pre id="cmd1">curl -fsSL https://raw.githubusercontent.com/daniel-athanazio/teste/token-diet/install.sh | bash</pre>
     <button id="b1" data-t="cmd1">Copiar comando</button>
   </section>

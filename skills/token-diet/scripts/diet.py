@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """token-diet: relatório/aplicação de corte de tokens nas skills."""
-import re, shutil, sys
+import os, re, shutil, sys
+if '--quiet' in sys.argv:
+    sys.argv.remove('--quiet'); sys.stdout = open(os.devnull, 'w')
 from pathlib import Path
 
 HOME = Path.home() / ".claude"
@@ -29,12 +31,12 @@ def skills():
     return sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file() and p != ME)
 
 def to_disable():
-    names = {l.strip() for l in (ME / "disable.txt").read_text().splitlines()
+    names = {l.strip() for l in (ME / "disable.txt").read_text(encoding='utf-8').splitlines()
              if l.strip() and not l.startswith("#")}
     return [p for p in skills() if p.name in names]
 
 def report():
-    rows = [(len(desc_of((p / "SKILL.md").read_text())[0]), p.name) for p in skills()]
+    rows = [(len(desc_of((p / "SKILL.md").read_text(encoding='utf-8'))[0]), p.name) for p in skills()]
     total = sum(r[0] for r in rows)
     print(f"{len(rows)} skills, descrições = {total} chars (~{total // 4} tokens/turno)")
     long = [r for r in rows if r[0] > MAX]
@@ -50,7 +52,7 @@ def apply():
     for p in to_disable():
         shutil.move(str(p), OFF / p.name); print("desativada:", p.name)
     for p in skills():
-        f = p / "SKILL.md"; text = f.read_text()
+        f = p / "SKILL.md"; text = f.read_text(encoding='utf-8')
         d, fm, m = desc_of(text)
         if not m or len(d) <= MAX:
             continue
@@ -58,7 +60,7 @@ def apply():
             shutil.copy(f, BAK / f"{p.name}.md")
         s, e = fm.start(1) + m.start(1), fm.start(1) + m.end(1)
         new = shorten(d).replace('"', "'")
-        f.write_text(text[:s] + f'"{new}"\n' + text[e:])
+        f.write_text(text[:s] + f'"{new}"\n' + text[e:], encoding='utf-8')
         print(f"encurtada: {p.name} ({len(d)} -> {len(new)})")
 
 def restore():
@@ -73,5 +75,5 @@ def restore():
         if p.is_dir() and not p.name.startswith("."):
             shutil.move(str(p), SKILLS / p.name); print("reativada:", p.name)
 
-import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+import signal; hasattr(signal, 'SIGPIPE') and signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 {"--apply": apply, "--restore": restore}.get(sys.argv[1] if len(sys.argv) > 1 else "", report)()
