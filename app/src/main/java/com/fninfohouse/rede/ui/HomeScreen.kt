@@ -35,6 +35,7 @@ private val TOOLS = listOf(
     Tool("band", "Testar 2.4 x 5G", Icons.Default.CompareArrows, Color(0xFF9CCC65)),
     Tool("walk", "Caminhada Wi-Fi", Icons.Default.CameraAlt, Color(0xFFFF7043)),
     Tool("speed", "Velocidade", Icons.Default.Speed, Color(0xFFFFCA28)),
+    Tool("coverage", "Mapa de cobertura", Icons.Default.Map, Color(0xFF42A5F5)),
     Tool("monitor", "Monitor de quedas", Icons.Default.MonitorHeart, Color(0xFFEC407A)),
     Tool("ping", "Ping", Icons.Default.NetworkPing, Color(0xFF26A69A)),
     Tool("ports?ip=", "Portas", Icons.Default.Security, Color(0xFFEF5350)),

@@ -16,8 +16,15 @@ data class SpeedResult(
     val jitterMs: Double,
     val downMbps: Double,
     val upMbps: Double,
-    val via: String
+    val via: String,
+    val isp: String = "",
+    val server: String = "",
+    val location: String = "",
+    val pingDown: Double = 0.0,
+    val pingUp: Double = 0.0
 )
+
+data class ProviderInfo(val isp: String, val asn: Int, val ip: String, val city: String, val server: String)
 
 /** Teste de velocidade usando os servidores públicos da Cloudflare (speed.cloudflare.com). */
 object SpeedTest {
@@ -29,6 +36,45 @@ object SpeedTest {
             connectTimeout = 6000; readTimeout = 10000
             setRequestProperty("User-Agent", "FNRede/1.0")
         }
+    }
+
+    /** Provedor (ASN), cidade e servidor de teste. */
+    suspend fun provider(net: Network?): ProviderInfo? = withContext(Dispatchers.IO) {
+        try {
+            val c = open("$BASE/meta", net)
+            val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val colo = j.opt("colo")
+            val server = when (colo) {
+                is org.json.JSONObject -> listOf(colo.optString("city"), colo.optString("iata")).filter { it.isNotBlank() }.joinToString(" – ")
+                is String -> colo
+                else -> ""
+            }
+            val city = listOf(j.optString("city"), j.optString("region")).filter { it.isNotBlank() }.distinct().joinToString(", ")
+            ProviderInfo(j.optString("asOrganization"), j.optInt("asn"), j.optString("clientIp"), city, "Cloudflare $server".trim())
+        } catch (_: Exception) {
+            try {
+                val c = open("https://ipinfo.io/json", net)
+                val j = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val org = j.optString("org")
+                ProviderInfo(org.substringAfter(" "), org.substringBefore(" ").removePrefix("AS").toIntOrNull() ?: 0, j.optString("ip"),
+                    listOf(j.optString("city"), j.optString("region")).filter { it.isNotBlank() }.joinToString(", "), "Cloudflare")
+            } catch (_: Exception) { null }
+        }
+    }
+
+    /** Latência medida enquanto outro teste roda (ping "com carga"). */
+    suspend fun latencyUntil(net: Network?, endNanos: Long): Double = withContext(Dispatchers.IO) {
+        val t = mutableListOf<Double>()
+        while (System.nanoTime() < endNanos) {
+            try {
+                val s = System.nanoTime()
+                val c = open("$BASE/__down?bytes=0", net)
+                c.inputStream.use { it.readBytes() }; c.disconnect()
+                t += (System.nanoTime() - s) / 1e6
+            } catch (_: Exception) { }
+            Thread.sleep(250)
+        }
+        if (t.isEmpty()) 0.0 else t.sorted()[t.size / 2]
     }
 
     suspend fun latency(net: Network?, samples: Int = 10): Pair<Double, Double> = withContext(Dispatchers.IO) {

@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA)
         if (Build.VERSION.SDK_INT >= 33) { perms += Manifest.permission.NEARBY_WIFI_DEVICES; perms += Manifest.permission.POST_NOTIFICATIONS }
-        if (intent?.getStringExtra("open") == "monitor") Session.openRoute = "monitor"
+        intent?.getStringExtra("open")?.let { Session.openRoute = it }
         if (Build.VERSION.SDK_INT >= 29) perms += Manifest.permission.ACTIVITY_RECOGNITION
         permLauncher.launch(perms.toTypedArray())
         setContent { App() }
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra("open") == "monitor") Session.openRoute = "monitor"
+        intent.getStringExtra("open")?.let { Session.openRoute = it }
     }
 }
 
@@ -98,6 +98,7 @@ fun App() {
                 composable("report") { ReportScreen(back) }
                 composable("band") { BandTestScreen(back) }
                 composable("monitor") { MonitorScreen(back) }
+                composable("coverage") { com.fninfohouse.rede.coverage.CoverageScreen(back, onOpenUrl = { u -> Session.pendingUrl = u; nav.navigate("browser") }) }
                 composable("cams") { CamsScreen(back, onBrowse = { url -> Session.pendingUrl = url; nav.navigate("browser") }) }
             }
         }

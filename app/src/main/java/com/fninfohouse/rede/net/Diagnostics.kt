@@ -38,6 +38,7 @@ object Session {
         links.forEach { appendLine("Rede ativa: ${it.transport} iface=${it.iface} ip=${it.ip}/${it.prefix} gw=${it.gateway} dns=${it.dns}") }
         w?.let { appendLine("Wi-Fi: SSID=${it.ssid} RSSI=${it.rssi}dBm ${it.band} canal ${it.channel} link=${it.linkMbps}Mbps padrão=${it.standard}") }
         lastDiag?.let { appendLine("\nÚltimo diagnóstico:\n${it.asText()}") }
+        lastSpeed?.let { s -> if (s.isp.isNotBlank()) appendLine("Provedor: ${s.isp} (${s.location}); servidor ${s.server}; ping em carga: download ${"%.0f".format(s.pingDown)}ms upload ${"%.0f".format(s.pingUp)}ms") }
         lastSpeed?.let { appendLine("Velocidade: ping ${"%.0f".format(it.pingMs)}ms jitter ${"%.0f".format(it.jitterMs)}ms down ${"%.1f".format(it.downMbps)}Mbps up ${"%.1f".format(it.upMbps)}Mbps via ${it.via}") }
         if (lastDevices.isNotEmpty()) {
             appendLine("\nDispositivos na rede (${lastDevices.size}):")

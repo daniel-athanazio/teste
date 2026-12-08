@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import com.fninfohouse.rede.net.*
 import com.fninfohouse.rede.walk.rssiColor
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import androidx.compose.material.icons.filled.*
 
 private val PALETTE = listOf(
     Color(0xFF42A5F5), Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFFFFCA28), Color(0xFFAB47BC),
@@ -147,37 +149,84 @@ fun SpeedScreen(onBack: () -> Unit) {
                 Text("Conecte o adaptador USB-C Ethernet para testar o cabo. Obs.: a porta do Poco C65 é USB 2.0, então o limite prático fica em torno de 300 Mbps.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (running) "%.1f".format(live) else res?.let { "%.1f".format(it.downMbps) } ?: "--", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("Mbps", fontSize = 16.sp)
-                    Text(phase, style = MaterialTheme.typography.bodySmall)
+            // painel estilo Speedtest
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SpeedBox("↓ Download", if (running && phase.startsWith("Download")) live else res?.downMbps, Modifier.weight(1f))
+                SpeedBox("↑ Upload", if (running && phase.startsWith("Upload")) live else res?.upMbps, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Ping ${res?.let { "%.0f".format(it.pingMs) } ?: "-"} ms", fontSize = 13.sp)
+                Text("↓ ${res?.pingDown?.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: "-"}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                Text("↑ ${res?.pingUp?.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: "-"}", fontSize = 13.sp, color = Color(0xFFCE93D8))
+                Text("Jitter ${res?.let { "%.0f".format(it.jitterMs) } ?: "-"} ms", fontSize = 13.sp)
+            }
+            if (running) {
+                Text("%.1f Mbps".format(live), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(phase, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+            res?.takeIf { !running }?.let { r ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Usage.ratings(r).forEach { u ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(82.dp)) {
+                            Icon(when (u.name) { "Navegação" -> Icons.Default.Language; "Jogos" -> Icons.Default.SportsEsports; "Vídeo" -> Icons.Default.OndemandVideo; else -> Icons.Default.VideoCall },
+                                null, tint = if (u.score >= 4) Color(0xFF66BB6A) else if (u.score >= 3) Color(0xFFFFCA28) else Color(0xFFEF5350))
+                            Text(Usage.stars(u.score), fontSize = 10.sp, letterSpacing = 1.sp)
+                            Text(u.name, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
                 }
             }
-            Button(enabled = !running && links.isNotEmpty(), modifier = Modifier.fillMaxWidth(), onClick = {
+            res?.let { r ->
+                if (r.isp.isNotBlank() || r.server.isNotBlank()) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Provedor", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r.isp.ifBlank { "-" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(r.location, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text("Servidor", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r.server.ifBlank { "-" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(r.via, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Button(enabled = !running && links.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = 4.dp), onClick = {
                 running = true
                 scope.launch {
                     val l = links[sel]; val net: Network? = l.network
+                    phase = "Identificando provedor..."
+                    val prov = SpeedTest.provider(net)
                     phase = "Medindo latência..."
                     val (p, j) = SpeedTest.latency(net)
                     phase = "Download..."
+                    val dEnd = System.nanoTime() + 10_000_000_000L
+                    val pdJob = async { SpeedTest.latencyUntil(net, dEnd) }
                     val d = SpeedTest.download(net, 10) { live = it }
+                    val pd = pdJob.await()
                     phase = "Upload..."
+                    val uEnd = System.nanoTime() + 8_000_000_000L
+                    val puJob = async { SpeedTest.latencyUntil(net, uEnd) }
                     val u = SpeedTest.upload(net, 8) { live = it }
-                    res = SpeedResult(p, j, d, u, l.transport).also { Session.lastSpeed = it; History.addSpeed(ctx, it) }
+                    val pu = puJob.await()
+                    res = SpeedResult(p, j, d, u, l.transport, prov?.isp ?: "", prov?.server ?: "", prov?.city ?: "", pd, pu)
+                        .also { r ->
+                            Session.lastSpeed = r; History.addSpeed(ctx, r)
+                            com.fninfohouse.rede.coverage.lastLocation(ctx)?.let { loc ->
+                                val cell = com.fninfohouse.rede.coverage.CellReader.now(ctx)
+                                com.fninfohouse.rede.coverage.CoverageStore.add(ctx, com.fninfohouse.rede.coverage.Meas(
+                                    System.currentTimeMillis(), loc.latitude, loc.longitude, loc.accuracy, "speed",
+                                    if (l.transport == "Dados móveis") cell?.op ?: r.isp else r.isp,
+                                    if (l.transport == "Dados móveis") cell?.tech ?: "" else l.transport, 0, 0, d, u, p))
+                            }
+                        }
                     history = History.speeds(ctx)
                     phase = "Concluído"; running = false
                 }
-            }) { Text(if (running) "Testando..." else "Iniciar teste") }
+            }) { Text(if (running) "Testando..." else if (res == null) "Iniciar teste" else "Testar novamente") }
 
-            res?.let { r ->
-                SectionCard("Resultado (${r.via})") {
-                    InfoRow("Download", "%.1f Mbps".format(r.downMbps))
-                    InfoRow("Upload", "%.1f Mbps".format(r.upMbps))
-                    InfoRow("Latência", "%.0f ms".format(r.pingMs))
-                    InfoRow("Jitter", "%.0f ms".format(r.jitterMs))
-                    Text(speedVerdict(r), style = MaterialTheme.typography.bodySmall)
-                }
+            res?.takeIf { !running }?.let { r ->
+                Text(speedVerdict(r), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
             }
 
             if (history.isNotEmpty()) SectionCard("Histórico (${history.size})") {
@@ -228,4 +277,15 @@ private fun speedVerdict(r: SpeedResult): String = buildString {
     })
     if (r.via == "Wi-Fi") append(" Compare com o teste via cabo USB: se o cabo for muito mais rápido, o gargalo é o Wi-Fi.")
     if (r.via.startsWith("Ethernet") && r.downMbps in 250.0..400.0) append(" Próximo do limite da porta USB 2.0 do celular.")
+}
+
+@Composable
+private fun SpeedBox(title: String, v: Double?, modifier: Modifier) {
+    Card(modifier) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(v?.let { "%.0f".format(it) } ?: "—", fontSize = 34.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.End))
+            Text("Mbps", fontSize = 11.sp, modifier = Modifier.align(Alignment.End), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }

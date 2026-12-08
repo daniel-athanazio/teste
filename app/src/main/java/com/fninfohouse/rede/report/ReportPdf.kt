@@ -188,6 +188,9 @@ object ReportPdf {
             pw.h2("Velocidade")
             Session.lastSpeed?.let { r ->
                 pw.kv("Último teste (${r.via})", "Download ${f1(r.downMbps)} Mbps • Upload ${f1(r.upMbps)} Mbps • Latência ${f0(r.pingMs)} ms • Jitter ${f0(r.jitterMs)} ms")
+                if (r.pingDown > 0) pw.kv("Latência com carga", "Durante download ${f0(r.pingDown)} ms • durante upload ${f0(r.pingUp)} ms")
+                if (r.isp.isNotBlank()) pw.kv("Provedor", "${r.isp}${if (r.location.isNotBlank()) " • ${r.location}" else ""} • servidor ${r.server}")
+                pw.kv("Atende para", Usage.ratings(r).joinToString(" • ") { "${it.name} ${it.score}/5 (${it.note})" })
             }
             if (hist.isNotEmpty()) {
                 pw.text("Histórico de medições", 10f, true)
