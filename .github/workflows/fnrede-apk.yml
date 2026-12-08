@@ -1,0 +1,53 @@
+name: FN Rede - gerar APK
+
+on:
+  push:
+    branches: [ferramenta-rede]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Compilar APK
+        run: gradle assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Publicar APK (release)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk FNRede.apk
+          gh release create "fnrede-v${{ github.run_number }}" FNRede.apk \
+            --target "${{ github.sha }}" \
+            --title "FN Rede v1.0.${{ github.run_number }}" \
+            --notes "APK do FN Rede para Android 8+ (testado para Poco C65). Baixe o FNRede.apk e instale." \
+            --latest
+
+      - name: Salvar log
+        if: always()
+        run: |
+          cp build.log /tmp/build.log 2>/dev/null || echo "sem log" > /tmp/build.log
+          echo "${{ job.status }}" > /tmp/status.txt
+          git config user.name "fnrede-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ferramenta-rede-log
+          git rm -rf . -q
+          cp /tmp/build.log /tmp/status.txt .
+          git add build.log status.txt
+          git commit -q -m "log ${{ github.run_number }}"
+          git push -f origin ferramenta-rede-log
