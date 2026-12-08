@@ -43,8 +43,9 @@ jobs:
           elif os.path.exists('/tmp/oui.csv'):
               for r in csv.reader(open('/tmp/oui.csv', encoding='utf-8', errors='ignore')):
                   if len(r) >= 3 and r[0] == 'MA-L': out[r[1].upper()] = r[2].strip()[:40]
-          with open('app/src/main/assets/oui.txt', 'w', encoding='utf-8') as f:
-              for k, v in sorted(out.items()): f.write(f"{k}\t{v}\n")
+          if len(out) > 10000:
+              with open('app/src/main/assets/oui.txt', 'w', encoding='utf-8') as f:
+                  for k, v in sorted(out.items()): f.write(f"{k}\t{v}\n")
           print("OUI entries:", len(out))
           PY
 
