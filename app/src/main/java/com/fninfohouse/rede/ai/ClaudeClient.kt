@@ -15,6 +15,11 @@ object Prefs {
     fun apiKey(ctx: Context) = sp(ctx).getString("api_key", "") ?: ""
     fun model(ctx: Context) = sp(ctx).getString("model", "claude-sonnet-5-5") ?: "claude-sonnet-5-5"
     fun stepLen(ctx: Context) = sp(ctx).getFloat("step_len", 0.7f)
+    fun get(ctx: Context, k: String, def: String = "") = sp(ctx).getString(k, def) ?: def
+    fun put(ctx: Context, k: String, v: String) = sp(ctx).edit().putString(k, v).apply()
+    fun company(ctx: Context) = get(ctx, "company", "FN Info House")
+    fun phone(ctx: Context) = get(ctx, "phone", "(21) 96438-2098")
+    fun tech(ctx: Context) = get(ctx, "tech", "")
     fun save(ctx: Context, key: String, model: String, step: Float) =
         sp(ctx).edit().putString("api_key", key.trim()).putString("model", model.trim()).putFloat("step_len", step).apply()
 }

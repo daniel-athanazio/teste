@@ -1,11 +1,14 @@
 package com.fninfohouse.rede.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,10 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fninfohouse.rede.net.*
@@ -67,69 +73,174 @@ fun ScannerScreen(onBack: () -> Unit, onPorts: (String) -> Unit, onBrowse: (Stri
         else IconButton(onClick = { start() }) { Icon(Icons.Default.Refresh, "Varrer") }
     }) {
         val link = remember { NetUtils.lanLink(ctx) }
-        Text("Rede: ${link?.transport ?: "-"} • ${link?.ip ?: "-"}/${link?.prefix ?: ""} • ${devices.size} dispositivos", style = MaterialTheme.typography.bodySmall)
+        Text("${link?.transport ?: "-"} • ${link?.ip ?: "-"}/${link?.prefix ?: ""} • ${devices.size} dispositivos", style = MaterialTheme.typography.bodySmall)
         if (running) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             Text(phase, style = MaterialTheme.typography.bodySmall)
         } else if (phase.isNotBlank() && devices.isEmpty()) Text(phase)
 
-        // resumo por tipo
         val counts = devices.groupingBy { it.type }.eachCount()
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Todos") })
-            counts.entries.sortedByDescending { it.value }.take(4).forEach { (t, n) ->
+            counts.entries.sortedByDescending { it.value }.forEach { (t, n) ->
                 FilterChip(selected = filter == t, onClick = { filter = if (filter == t) null else t },
                     label = { Text("$n") }, leadingIcon = { Icon(typeIcon(t), null, Modifier.size(16.dp)) })
             }
         }
+        val shown = devices.filter { filter == null || it.type == filter }
         LazyColumn(Modifier.fillMaxSize()) {
-            items(devices.filter { filter == null || it.type == filter }, key = { it.ip }) { d ->
+            items(shown.filter { !it.otherSubnet }, key = { it.ip }) { d -> DeviceRow(d) { selected = d } }
+            val other = shown.filter { it.otherSubnet }
+            if (other.isNotEmpty()) {
+                item {
+                    Text("Fora da sua faixa de IP (achados por protocolo do fabricante)", fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFFCA28), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                }
+                items(other, key = { "o" + it.ip }) { d -> DeviceRow(d) { selected = d } }
+            }
+        }
+    }
+
+    selected?.let { d -> DeviceDialog(d, onClose = { selected = null }, onPorts = { selected = null; onPorts(d.ip) }, onBrowse = { selected = null; onBrowse(it) }) }
+}
+
+@Composable
+private fun DeviceRow(d: Device, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(typeIcon(d.type), null, tint = if (d.isGateway) Color(0xFFFFCA28) else MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(d.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(listOfNotNull(d.ip, d.vendor, d.type.label, d.mac).joinToString(" • "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+        },
+        trailingContent = { if (d.openPorts.isNotEmpty()) Text("${d.openPorts.size}p", style = MaterialTheme.typography.labelSmall) }
+    )
+    HorizontalDivider()
+}
+
+@Composable
+fun DeviceDialog(d: Device, onClose: () -> Unit, onPorts: () -> Unit, onBrowse: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
+    var panels by remember { mutableStateOf<List<PanelUrl>?>(null) }
+    var probing by remember { mutableStateOf(false) }
+    LaunchedEffect(d.ip) {
+        if (!d.otherSubnet && !d.isSelf) {
+            probing = true
+            panels = PanelProbe.find(d.ip, d.openPorts, d.httpPort, NetUtils.lanLink(ctx)?.network)
+            probing = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        icon = { Icon(typeIcon(d.type), null) },
+        title = { Text(d.displayName(), maxLines = 2) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                InfoRow("IP", d.ip)
+                InfoRow("Tipo", d.type.label)
+                d.vendor?.let { InfoRow("Marca", it) }
+                d.model?.let { InfoRow("Modelo", it) }
+                d.mac?.let { InfoRow("MAC", it) }
+                d.serial?.let { InfoRow("Serial", it) }
+                d.firmware?.let { InfoRow("Firmware", it) }
+                d.hostname?.let { InfoRow("Hostname", it) }
+                d.httpTitle?.let { InfoRow("Página web", it) }
+                if (d.services.isNotEmpty()) InfoRow("Serviços", d.services.joinToString(", "))
+                InfoRow("Portas abertas", if (d.openPorts.isEmpty()) "-" else d.openPorts.joinToString(", "))
+                d.note?.let { Text(it, color = Color(0xFFFFCA28), style = MaterialTheme.typography.bodySmall) }
+                if (d.otherSubnet) Text("Este equipamento está em outra faixa de IP. Para acessar o painel, mude o IP dele (no programa do fabricante) ou configure um IP fixo da mesma faixa num PC.",
+                    color = Color(0xFFFFCA28), style = MaterialTheme.typography.bodySmall)
+                val risky = d.openPorts.map { PortScanner.info(it) }.filter { it.risk == Risk.HIGH }
+                if (risky.isNotEmpty()) Text("⚠ Portas de risco: " + risky.joinToString { "${it.port} ${it.service}" }, color = Color(0xFFEF5350), style = MaterialTheme.typography.bodySmall)
+
+                if (!d.otherSubnet && !d.isSelf) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Painel web", fontWeight = FontWeight.Bold)
+                    when {
+                        probing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text("  procurando painel...", style = MaterialTheme.typography.bodySmall)
+                        }
+                        panels.isNullOrEmpty() -> Text("Nenhum painel web respondeu neste aparelho.", style = MaterialTheme.typography.bodySmall)
+                        else -> panels!!.take(5).forEach { p ->
+                            val ok = p.code in 200..399 || p.code == 401 || p.code == 403
+                            OutlinedButton(onClick = { onBrowse(p.url) }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), contentPadding = PaddingValues(8.dp)) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(p.url.removePrefix("http://"), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text((p.title ?: "") + "  [${if (p.code == 401) "pede login" else if (ok) "ok" else "erro ${p.code}"}]",
+                                        fontSize = 10.sp, color = if (ok) Color(0xFF66BB6A) else Color(0xFFEF5350), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                if (d.mac != null) TextButton(onClick = { clip.setText(AnnotatedString(d.mac!!)) }) { Text("Copiar MAC") }
+                if (!d.otherSubnet && !d.isSelf) TextButton(onClick = {
+                    MonitorState.add(d.ip, d.displayName(), d.openPorts.firstOrNull())
+                    android.widget.Toast.makeText(ctx, "Adicionado ao Monitor de quedas", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Monitorar") }
+                if (!d.otherSubnet) TextButton(onClick = onPorts) { Text("Portas") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Fechar") } }
+    )
+}
+
+/** Busca só por protocolos de fabricante: rápida e acha IP de outra faixa. */
+@Composable
+fun CamsScreen(onBack: () -> Unit, onBrowse: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<Device>>(emptyList()) }
+    var running by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Device?>(null) }
+    fun run() {
+        running = true
+        scope.launch {
+            val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+            val lock = wm?.createMulticastLock("fnrede-cam")?.apply { setReferenceCounted(false); acquire() }
+            val link = NetUtils.lanLink(ctx)
+            val mask = link?.let { if (it.prefix == 0) 0 else (-1 shl (32 - it.prefix)) } ?: 0
+            val myNet = link?.ip?.let { NetUtils.ipToInt(it) and mask }
+            try {
+                list = CamDiscovery.all(ctx).map { f ->
+                    Device(f.ip, name = f.model, vendor = f.vendor, model = f.model, type = f.type, mac = f.mac, serial = f.serial,
+                        firmware = f.firmware, note = listOfNotNull(f.note, f.mask?.let { "Máscara $it • Gateway ${f.gateway ?: "-"}" }).joinToString("\n").ifBlank { null },
+                        otherSubnet = myNet != null && (try { NetUtils.ipToInt(f.ip) and mask } catch (_: Exception) { -1 }) != myNet,
+                        httpPort = f.httpPort).also { it.services += f.protocol }
+                }.sortedBy { it.type.ordinal }
+            } finally { lock?.release() }
+            running = false
+        }
+    }
+    LaunchedEffect(Unit) { run() }
+    Screen("Câmeras, DVR e impressoras", onBack, actions = {
+        IconButton(onClick = { run() }, enabled = !running) { Icon(Icons.Default.Refresh, "Buscar") }
+    }) {
+        Text("Busca igual ao IP Utility (Intelbras/Dahua), SADP (Hikvision), ONVIF e SNMP: mostra MAC e modelo, inclusive de equipamentos com IP de outra faixa.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        if (!running && list.isEmpty()) Text("Nada encontrado. Verifique se está no mesmo switch/roteador dos equipamentos.", modifier = Modifier.padding(vertical = 8.dp))
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(list, key = { it.ip + it.mac }) { d ->
                 ListItem(
                     modifier = Modifier.clickable { selected = d },
-                    leadingContent = { Icon(typeIcon(d.type), null, tint = if (d.isGateway) Color(0xFFFFCA28) else MaterialTheme.colorScheme.primary) },
-                    headlineContent = { Text(d.displayName(), maxLines = 1) },
+                    leadingContent = { Icon(typeIcon(d.type), null, tint = if (d.otherSubnet) Color(0xFFFFCA28) else MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text("${d.ip}  ${d.model ?: ""}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
-                        Text(listOfNotNull(d.ip, d.vendor, d.type.label).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-                    },
-                    trailingContent = { if (d.openPorts.isNotEmpty()) Text("${d.openPorts.size} portas", style = MaterialTheme.typography.labelSmall) }
+                        Text(listOfNotNull(d.vendor, d.mac, d.services.joinToString(), if (d.otherSubnet) "outra faixa" else null).joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 )
                 HorizontalDivider()
             }
         }
     }
-
-    selected?.let { d ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            icon = { Icon(typeIcon(d.type), null) },
-            title = { Text(d.displayName()) },
-            text = {
-                Column {
-                    InfoRow("IP", d.ip)
-                    InfoRow("Tipo", d.type.label)
-                    d.vendor?.let { InfoRow("Marca", it) }
-                    d.model?.let { InfoRow("Modelo", it) }
-                    d.hostname?.let { InfoRow("Hostname", it) }
-                    d.httpTitle?.let { InfoRow("Página web", it) }
-                    d.httpServer?.let { InfoRow("Servidor", it.take(60)) }
-                    if (d.services.isNotEmpty()) InfoRow("Serviços", d.services.joinToString(", "))
-                    InfoRow("Portas abertas", if (d.openPorts.isEmpty()) "nenhuma das comuns" else d.openPorts.joinToString(", "))
-                    val risky = d.openPorts.map { PortScanner.info(it) }.filter { it.risk == Risk.HIGH }
-                    if (risky.isNotEmpty()) Text("⚠ Portas de risco: " + risky.joinToString { "${it.port} ${it.service}" }, color = Color(0xFFEF5350))
-                }
-            },
-            confirmButton = {
-                Row {
-                    val web = listOf(80, 8080, 8000, 443, 8443).firstOrNull { it in d.openPorts }
-                    if (web != null) TextButton(onClick = {
-                        selected = null; onBrowse((if (web == 443 || web == 8443) "https://" else "http://") + d.ip + if (web == 80 || web == 443) "" else ":$web")
-                    }) { Text("Abrir painel") }
-                    TextButton(onClick = { selected = null; onPorts(d.ip) }) { Text("Portas") }
-                }
-            },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Fechar") } }
-        )
-    }
+    selected?.let { d -> DeviceDialog(d, onClose = { selected = null }, onPorts = { selected = null }, onBrowse = { selected = null; onBrowse(it) }) }
 }
 
 @Composable
@@ -145,15 +256,15 @@ fun PingScreen(onBack: () -> Unit) {
 
     Screen("Ping", onBack) {
         OutlinedTextField(host, { host = it.trim() }, label = { Text("Host / IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Roteador" to (NetUtils.activeLink(ctx)?.gateway ?: ""), "Google" to "8.8.8.8", "Cloudflare" to "1.1.1.1").forEach { (n, h) ->
                 AssistChip(onClick = { host = h }, label = { Text(n) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(count, { count = it.filter(Char::isDigit) }, label = { Text("Pacotes") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp))
-            Spacer(Modifier.width(12.dp))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(100.dp))
+            Spacer(Modifier.width(10.dp))
             Button(enabled = !running && host.isNotBlank(), onClick = {
                 running = true; lines.clear(); result = null
                 scope.launch {
@@ -172,7 +283,7 @@ fun PingScreen(onBack: () -> Unit) {
             }
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
-            items(lines) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
+            items(lines) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 10.sp) }
         }
     }
 }
@@ -191,13 +302,13 @@ fun PortsScreen(onBack: () -> Unit, ip: String?) {
 
     Screen("Portas e vulnerabilidades", onBack) {
         OutlinedTextField(host, { host = it.trim() }, label = { Text("IP do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(mode == 0, { mode = 0 }, { Text("Principais (${PortScanner.TOP_PORTS.size})") })
             FilterChip(mode == 1, { mode = 1 }, { Text("1-1024") })
             FilterChip(mode == 2, { mode = 2 }, { Text("Personalizado") })
         }
         if (mode == 2) OutlinedTextField(custom, { custom = it }, label = { Text("Ex.: 80,443,8000-8100") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(enabled = !running && host.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), onClick = {
+        Button(enabled = !running && host.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), onClick = {
             val ports = when (mode) { 0 -> PortScanner.TOP_PORTS; 1 -> (1..1024).toList(); else -> PortScanner.parsePorts(custom) }
             open.clear(); running = true; done = false; progress = 0f
             scope.launch {
@@ -213,7 +324,7 @@ fun PortsScreen(onBack: () -> Unit, ip: String?) {
             Text(
                 if (open.isEmpty()) "Nenhuma porta aberta encontrada." else "${open.size} porta(s) aberta(s), $high de risco alto.",
                 fontWeight = FontWeight.Bold, color = if (high > 0) Color(0xFFEF5350) else Color(0xFF66BB6A),
-                modifier = Modifier.padding(vertical = 6.dp)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
         }
         LazyColumn(Modifier.fillMaxSize()) {
@@ -221,7 +332,7 @@ fun PortsScreen(onBack: () -> Unit, ip: String?) {
                 val c = when (p.risk) { Risk.HIGH -> Color(0xFFEF5350); Risk.MEDIUM -> Color(0xFFFFCA28); Risk.LOW -> Color(0xFF66BB6A) }
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${p.port}", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.width(70.dp))
+                        Text("${p.port}", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.width(64.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.service, fontWeight = FontWeight.SemiBold)
                             Text(p.risk.label, color = c, style = MaterialTheme.typography.labelMedium)

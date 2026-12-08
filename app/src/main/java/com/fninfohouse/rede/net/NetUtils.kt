@@ -199,6 +199,18 @@ object NetUtils {
             }
         }
 
+    /** Tempo de resposta TCP (ms). Conexão recusada também conta como resposta. null = sem resposta. */
+    suspend fun tcpRtt(host: String, port: Int, timeoutMs: Int, network: Network? = null): Long? = withContext(Dispatchers.IO) {
+        val t = System.nanoTime()
+        try {
+            val s = network?.socketFactory?.createSocket() ?: Socket()
+            s.use { it.connect(InetSocketAddress(host, port), timeoutMs) }
+            (System.nanoTime() - t) / 1_000_000
+        } catch (e: java.net.ConnectException) {
+            if (e.message?.contains("refused", true) == true) (System.nanoTime() - t) / 1_000_000 else null
+        } catch (_: Exception) { null }
+    }
+
     /** true se o host respondeu de alguma forma (inclusive recusando a conexão). */
     suspend fun hostAlive(host: String, timeoutMs: Int, network: Network? = null): Boolean =
         withContext(Dispatchers.IO) {

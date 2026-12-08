@@ -2,7 +2,7 @@ package com.fninfohouse.rede.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,21 +17,22 @@ fun Screen(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar") } },
-                actions = actions
+                title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+                actions = actions,
+                expandedHeight = 52.dp
             )
         }
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), content = content)
+        Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 10.dp), content = content)
     }
 }
 
 @Composable
 fun InfoRow(label: String, value: String, color: Color = Color.Unspecified) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(0.42f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color)
+        Text(label, Modifier.weight(0.38f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(0.62f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color)
     }
 }
 

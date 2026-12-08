@@ -23,7 +23,8 @@ data class Ap(
     val widthMhz: Int,
     val security: String,
     val standard: String,
-    val connected: Boolean
+    val connected: Boolean,
+    val caps: String = ""
 )
 
 data class ChannelAdvice(val band: String, val current: Int?, val best: Int, val load: Map<Int, Int>, val text: String)
@@ -78,7 +79,7 @@ object WifiScan {
         return Ap(
             ssid = ssid.ifBlank { "(rede oculta)" }, bssid = r.BSSID ?: "", rssi = r.level, freq = r.frequency,
             channel = NetUtils.freqToChannel(r.frequency), band = NetUtils.band(r.frequency), widthMhz = width,
-            security = sec, standard = std, connected = r.BSSID != null && r.BSSID == curBssid
+            security = sec, standard = std, connected = r.BSSID != null && r.BSSID == curBssid, caps = caps
         )
     }
 

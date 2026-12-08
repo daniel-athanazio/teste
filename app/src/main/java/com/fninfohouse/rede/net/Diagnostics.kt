@@ -1,5 +1,8 @@
 package com.fninfohouse.rede.net
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import android.content.Context
 
 enum class Sev { OK, WARN, BAD }
@@ -23,6 +26,10 @@ object Session {
     @Volatile var lastAps: List<Ap> = emptyList()
     @Volatile var lastPorts: Pair<String, List<PortInfo>>? = null
     @Volatile var lastWalk: String? = null
+    @Volatile var walkData: com.fninfohouse.rede.walk.WalkData? = null
+    @Volatile var pendingUrl: String? = null
+    var openRoute by androidx.compose.runtime.mutableStateOf<String?>(null)
+    @Volatile var bandTest: List<BandResult> = emptyList()
 
     fun contextText(ctx: Context): String = buildString {
         val w = NetUtils.wifiNow(ctx)
@@ -42,6 +49,11 @@ object Session {
         }
         lastPorts?.let { (h, ps) -> appendLine("\nPortas abertas em $h: " + ps.joinToString { "${it.port}/${it.service}(${it.risk.label})" }) }
         lastWalk?.let { appendLine("\nCaminhada de cobertura Wi-Fi: $it") }
+        MonitorState.summaryText().takeIf { it.isNotBlank() }?.let { appendLine("\n$it") }
+        if (bandTest.isNotEmpty()) {
+            appendLine("\nTeste por faixa:")
+            bandTest.forEach { b -> appendLine("- ${b.band} ${b.ssid} ch${b.channel}: RSSI ${b.rssi} link ${b.linkMbps}Mbps roteador ${b.gwMs?.let { "%.0f".format(it) }}ms perda ${b.lossPct}% down ${b.downMbps?.let { "%.1f".format(it) }} ${b.error ?: ""}") }
+        }
     }
 }
 

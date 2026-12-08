@@ -2,6 +2,7 @@ package com.fninfohouse.rede.ui
 
 import android.net.Network
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -130,6 +131,7 @@ fun SpeedScreen(onBack: () -> Unit) {
     var res by remember { mutableStateOf(Session.lastSpeed) }
     var running by remember { mutableStateOf(false) }
     var lan by remember { mutableStateOf<String?>(null) }
+    var history by remember { mutableStateOf(History.speeds(ctx)) }
 
     Screen("Teste de velocidade", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -138,16 +140,16 @@ fun SpeedScreen(onBack: () -> Unit) {
             links.forEachIndexed { i, l ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(sel == i, { sel = i })
-                    Text("${l.transport} • ${l.iface} • ${l.ip}")
+                    Text("${l.transport} • ${l.ip}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (links.none { it.transport.startsWith("Ethernet") })
                 Text("Conecte o adaptador USB-C Ethernet para testar o cabo. Obs.: a porta do Poco C65 é USB 2.0, então o limite prático fica em torno de 300 Mbps.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (running) "%.1f".format(live) else res?.let { "%.1f".format(it.downMbps) } ?: "--", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(if (running) "%.1f".format(live) else res?.let { "%.1f".format(it.downMbps) } ?: "--", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Mbps", fontSize = 16.sp)
                     Text(phase, style = MaterialTheme.typography.bodySmall)
                 }
@@ -162,7 +164,8 @@ fun SpeedScreen(onBack: () -> Unit) {
                     val d = SpeedTest.download(net, 10) { live = it }
                     phase = "Upload..."
                     val u = SpeedTest.upload(net, 8) { live = it }
-                    res = SpeedResult(p, j, d, u, l.transport).also { Session.lastSpeed = it }
+                    res = SpeedResult(p, j, d, u, l.transport).also { Session.lastSpeed = it; History.addSpeed(ctx, it) }
+                    history = History.speeds(ctx)
                     phase = "Concluído"; running = false
                 }
             }) { Text(if (running) "Testando..." else "Iniciar teste") }
@@ -174,6 +177,30 @@ fun SpeedScreen(onBack: () -> Unit) {
                     InfoRow("Latência", "%.0f ms".format(r.pingMs))
                     InfoRow("Jitter", "%.0f ms".format(r.jitterMs))
                     Text(speedVerdict(r), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (history.isNotEmpty()) SectionCard("Histórico (${history.size})") {
+                val maxD = history.take(10).maxOf { maxOf(it.down, it.up) }.coerceAtLeast(1.0)
+                history.take(10).forEach { e ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(98.dp)) {
+                            Text(e.dateText(), fontSize = 11.sp)
+                            Text((e.via.substringBefore(" ") + " " + e.ssid).trim(), fontSize = 9.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Box(Modifier.fillMaxWidth((e.down / maxD).toFloat().coerceIn(0.02f, 1f)).height(7.dp).background(MaterialTheme.colorScheme.primary))
+                            Spacer(Modifier.height(2.dp))
+                            Box(Modifier.fillMaxWidth((e.up / maxD).toFloat().coerceIn(0.02f, 1f)).height(7.dp).background(Color(0xFFFFCA28)))
+                        }
+                        Text(" %.0f↓ %.0f↑\n%.0f ms".format(e.down, e.up, e.ping), fontSize = 10.sp, modifier = Modifier.width(74.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary)); Text(" download  ", fontSize = 10.sp)
+                    Box(Modifier.size(8.dp).background(Color(0xFFFFCA28))); Text(" upload (Mbps)", fontSize = 10.sp)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { History.clear(ctx); history = emptyList() }) { Text("Limpar", fontSize = 12.sp) }
                 }
             }
 

@@ -30,13 +30,17 @@ private val TOOLS = listOf(
     Tool("diag", "Diagnóstico", Icons.Default.HealthAndSafety, Color(0xFF26C6A6)),
     Tool("chat", "Agente IA", Icons.Default.SmartToy, Color(0xFFAB47BC)),
     Tool("scan", "Dispositivos", Icons.Default.Devices, Color(0xFF42A5F5)),
-    Tool("wifi", "Wi-Fi 2.4/5G", Icons.Default.Wifi, Color(0xFF66BB6A)),
+    Tool("cams", "Câmeras / DVR", Icons.Default.Videocam, Color(0xFF29B6F6)),
+    Tool("wifi", "Redes Wi-Fi", Icons.Default.Wifi, Color(0xFF66BB6A)),
+    Tool("band", "Testar 2.4 x 5G", Icons.Default.CompareArrows, Color(0xFF9CCC65)),
     Tool("walk", "Caminhada Wi-Fi", Icons.Default.CameraAlt, Color(0xFFFF7043)),
     Tool("speed", "Velocidade", Icons.Default.Speed, Color(0xFFFFCA28)),
+    Tool("monitor", "Monitor de quedas", Icons.Default.MonitorHeart, Color(0xFFEC407A)),
     Tool("ping", "Ping", Icons.Default.NetworkPing, Color(0xFF26A69A)),
     Tool("ports?ip=", "Portas", Icons.Default.Security, Color(0xFFEF5350)),
     Tool("browser?url=", "Navegador PC", Icons.Default.Computer, Color(0xFF5C6BC0)),
     Tool("tools", "Utilitários", Icons.Default.Build, Color(0xFF8D6E63)),
+    Tool("report", "Relatório PDF", Icons.Default.PictureAsPdf, Color(0xFFEF5350)),
 )
 
 @Composable
@@ -56,14 +60,14 @@ fun HomeScreen(go: (String) -> Unit) {
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 8.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(span = { GridItemSpan(3) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("FN Rede", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("FN Rede", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { go("settings") }) { Icon(Icons.Default.Settings, "Configurações") }
             }
         }
@@ -86,10 +90,10 @@ fun HomeScreen(go: (String) -> Unit) {
             }
         }
         items(TOOLS) { t ->
-            Card(Modifier.fillMaxWidth().aspectRatio(1f).clickable { go(t.route) }) {
+            Card(Modifier.fillMaxWidth().aspectRatio(1.15f).clickable { go(t.route) }) {
                 Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(t.icon, null, tint = t.color, modifier = Modifier.size(36.dp))
-                    Spacer(Modifier.height(6.dp))
+                    Icon(t.icon, null, tint = t.color, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(t.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
             }

@@ -50,7 +50,13 @@ data class Device(
     var httpTitle: String? = null,
     var httpServer: String? = null,
     var isGateway: Boolean = false,
-    var isSelf: Boolean = false
+    var isSelf: Boolean = false,
+    var mac: String? = null,
+    var serial: String? = null,
+    var firmware: String? = null,
+    var note: String? = null,
+    var otherSubnet: Boolean = false,
+    var httpPort: Int? = null
 ) {
     fun displayName(): String = name ?: model ?: hostname ?: ip
 }
@@ -110,6 +116,7 @@ object Discovery {
             // descoberta passiva em paralelo
             val ssdpJob = async(Dispatchers.IO) { ssdp() }
             val mdnsJob = async(Dispatchers.IO) { mdns(ctx) }
+            val camJob = async(Dispatchers.IO) { CamDiscovery.all(ctx) }
 
             // varredura ativa
             val sem = Semaphore(64)
@@ -143,10 +150,23 @@ object Discovery {
                 if (d.name == null && s.name.isNotBlank()) d.name = s.name
                 s.model?.let { d.model = d.model ?: it }
             }
+            val mask = if (link.prefix == 0) 0 else (-1 shl (32 - link.prefix))
+            val myNet = NetUtils.ipToInt(myIp) and mask
+            camJob.await().forEach { f ->
+                val same = try { (NetUtils.ipToInt(f.ip) and mask) == myNet } catch (_: Exception) { false }
+                val d = devices.getOrPut(f.ip) { Device(f.ip) }
+                synchronized(d) {
+                    d.mac = d.mac ?: f.mac; d.vendor = f.vendor ?: d.vendor; d.model = f.model ?: d.model
+                    d.serial = f.serial; d.firmware = f.firmware; d.note = f.note; d.httpPort = f.httpPort
+                    d.otherSubnet = !same
+                    d.services += f.protocol
+                    if (f.type != DevType.UNKNOWN) d.type = f.type
+                }
+            }
             onDevice(snapshot(devices))
 
             // impressão digital de cada dispositivo
-            val list = devices.values.toList()
+            val list = devices.values.filter { !it.otherSubnet }
             val fp = java.util.concurrent.atomic.AtomicInteger()
             list.map { d ->
                 async(Dispatchers.IO) {
@@ -188,7 +208,8 @@ object Discovery {
             .joinToString(" ").lowercase() + " "
         if (d.vendor == null) d.vendor = BRANDS.entries.firstOrNull { text.contains(it.key) }?.value
         val p = d.openPorts
-        d.type = when {
+        val fromProtocol = d.type.takeIf { it != DevType.UNKNOWN && it != DevType.SELF && it != DevType.ROUTER }
+        d.type = fromProtocol?.takeIf { !d.isSelf && !d.isGateway } ?: when {
             d.isSelf -> DevType.SELF
             d.isGateway -> DevType.ROUTER
             37777 in p || 34567 in p || 8000 in p && 554 in p || text.contains("hikvision") || text.contains("dahua") ||

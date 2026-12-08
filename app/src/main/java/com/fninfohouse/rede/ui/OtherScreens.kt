@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -136,7 +137,7 @@ fun ChatScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Descreva o problema...") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(input) }))
-            IconButton(onClick = { send(input) }, enabled = !busy) { Icon(Icons.Default.Send, "Enviar") }
+            IconButton(onClick = { send(input) }, enabled = !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar") }
         }
     }
 }
@@ -167,22 +168,38 @@ fun BrowserScreen(onBack: () -> Unit, start: String?) {
 
     BackHandler(enabled = web?.canGoBack() == true) { web?.goBack() }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.Close, "Fechar") }
-            OutlinedTextField(url, { url = it }, Modifier.weight(1f), singleLine = true, textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, Modifier.size(40.dp)) { Icon(Icons.Default.Close, "Fechar") }
+            androidx.compose.foundation.text.BasicTextField(
+                url, { url = it }, singleLine = true,
+                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { go(url) }))
-            IconButton(onClick = { web?.reload() }) { Icon(Icons.Default.Refresh, "Recarregar") }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(desktop, {
-                desktop = !desktop
-                web?.settings?.userAgentString = if (desktop) DESKTOP_UA else mobileUa
-                web?.reload()
-            }, { Text(if (desktop) "Modo PC" else "Modo celular") }, leadingIcon = { Icon(Icons.Default.Computer, null, Modifier.size(16.dp)) })
-            val quick = listOfNotNull(gw, "192.168.0.1", "192.168.1.1", "10.0.0.1", "192.168.100.1").distinct().take(4)
-            quick.forEach { ip -> AssistChip(onClick = { go("http://$ip") }, label = { Text(ip, fontSize = 11.sp) }) }
+                keyboardActions = KeyboardActions(onGo = { go(url) }),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 9.dp)
+            )
+            IconButton(onClick = { web?.reload() }, Modifier.size(40.dp)) { Icon(Icons.Default.Refresh, "Recarregar") }
+            Box {
+                IconButton(onClick = { menu = true }, Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, "Mais") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(if (desktop) "✓ Modo PC" else "Modo PC") }, onClick = {
+                        menu = false; desktop = !desktop
+                        web?.settings?.userAgentString = if (desktop) DESKTOP_UA else mobileUa
+                        web?.reload()
+                    })
+                    HorizontalDivider()
+                    listOfNotNull(gw?.let { it to "Roteador ($it)" }, "192.168.0.1" to "192.168.0.1", "192.168.1.1" to "192.168.1.1",
+                        "10.0.0.1" to "10.0.0.1", "192.168.100.1" to "192.168.100.1 (ONU)", "192.168.15.1" to "192.168.15.1 (Vivo)")
+                        .distinctBy { it.first }.forEach { (ip, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; go("http://$ip") })
+                        }
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Voltar página") }, onClick = { menu = false; web?.goBack() })
+                    DropdownMenuItem(text = { Text("Limpar cookies/login") }, onClick = { menu = false; CookieManager.getInstance().removeAllCookies(null); web?.clearCache(true); web?.reload() })
+                }
+            }
         }
         if (progress in 1..99) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
@@ -200,6 +217,14 @@ fun BrowserScreen(onBack: () -> Unit, start: String?) {
                 settings.setSupportMultipleWindows(false)
                 settings.userAgentString = DESKTOP_UA
                 CookieManager.getInstance().setAcceptCookie(true)
+                if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    try {
+                        androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this,
+                            "try{if(navigator.userAgent.indexOf('Windows')>=0){Object.defineProperty(navigator,'platform',{get:function(){return 'Win32'}});" +
+                            "Object.defineProperty(navigator,'maxTouchPoints',{get:function(){return 0}});window.ontouchstart=undefined;delete window.ontouchstart;}}catch(e){}",
+                            setOf("*"))
+                    } catch (_: Exception) { }
+                }
                 webChromeClient = object : WebChromeClient() {
                     override fun onProgressChanged(view: WebView?, newProgress: Int) { progress = newProgress }
                 }
@@ -364,6 +389,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     var key by remember { mutableStateOf(Prefs.apiKey(ctx)) }
     var model by remember { mutableStateOf(Prefs.model(ctx)) }
     var step by remember { mutableStateOf(Prefs.stepLen(ctx).toString()) }
+    var company by remember { mutableStateOf(Prefs.company(ctx)) }
+    var phone by remember { mutableStateOf(Prefs.phone(ctx)) }
     var saved by remember { mutableStateOf(false) }
     Screen("Configurações", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -373,13 +400,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(model, { model = it }, label = { Text("Modelo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
+            SectionCard("Empresa (cabeçalho do PDF)") {
+                OutlinedTextField(company, { company = it }, label = { Text("Nome da empresa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(phone, { phone = it }, label = { Text("Telefone / WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
             SectionCard("Caminhada Wi-Fi") {
                 Text("Tamanho médio do seu passo. Para calibrar: ande 10 m contando os passos e divida 10 pelo número de passos.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(step, { step = it.replace(',', '.') }, label = { Text("Passo (metros)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
             }
             Button(onClick = {
-                Prefs.save(ctx, key, model, step.toFloatOrNull()?.coerceIn(0.3f, 1.2f) ?: 0.7f); saved = true
+                Prefs.save(ctx, key, model, step.toFloatOrNull()?.coerceIn(0.3f, 1.2f) ?: 0.7f)
+                Prefs.put(ctx, "company", company); Prefs.put(ctx, "phone", phone); saved = true
             }, modifier = Modifier.fillMaxWidth()) { Text("Salvar") }
             if (saved) Text("Salvo.", color = Color(0xFF66BB6A))
             Spacer(Modifier.height(16.dp))
