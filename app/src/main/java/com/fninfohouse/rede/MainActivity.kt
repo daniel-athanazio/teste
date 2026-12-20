@@ -98,9 +98,8 @@ fun App() {
                 composable("settings") { SettingsScreen(back) }
                 composable("walk") { WalkScreen(back, onReport = { nav.navigate("report") }) }
                 composable("report") { ReportScreen(back) }
-                composable("band") { BandTestScreen(back) }
+                composable("band") { BandTestScreen(back, onBrowse = { u -> Session.pendingUrl = u; nav.navigate("browser") }) }
                 composable("monitor") { MonitorScreen(back) }
-                composable("coverage") { com.fninfohouse.rede.coverage.CoverageScreen(back, onOpenUrl = { u -> Session.pendingUrl = u; nav.navigate("browser") }) }
                 composable("cams") { CamsScreen(back, onBrowse = { url -> Session.pendingUrl = url; nav.navigate("browser") }) }
             }
         }

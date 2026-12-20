@@ -97,7 +97,7 @@ object Sites {
     /** Garante que existe um local ativo (cria um automaticamente na primeira análise). */
     fun ensure(): Site = active ?: run {
         val w = NetUtils.wifiNow(app)
-        val loc = try { com.fninfohouse.rede.coverage.lastLocation(app) } catch (_: Exception) { null }
+        val loc = try { lastLocation(app) } catch (_: Exception) { null }
         create(w?.ssid?.takeIf { !it.startsWith("(") }?.let { "Rede $it" } ?: "", "", w?.ssid, NetUtils.lanLink(app)?.gateway, loc?.latitude, loc?.longitude)
     }
 
@@ -130,7 +130,7 @@ object Sites {
 
     fun here(ctx: Context): Here {
         val w = NetUtils.wifiNow(ctx)
-        val loc = try { com.fninfohouse.rede.coverage.lastLocation(ctx)?.takeIf { System.currentTimeMillis() - it.time < 15 * 60_000 } } catch (_: Exception) { null }
+        val loc = try { lastLocation(ctx)?.takeIf { System.currentTimeMillis() - it.time < 15 * 60_000 } } catch (_: Exception) { null }
         return Here(w?.ssid?.takeIf { !it.startsWith("(") }, NetUtils.lanLink(ctx)?.gateway, loc?.latitude, loc?.longitude)
     }
 
@@ -210,13 +210,13 @@ object Ser {
 
     fun bands(l: List<BandResult>) = JSONArray(l.map { b ->
         JSONObject().put("band", b.band).put("ssid", b.ssid).put("bssid", b.bssid).put("ch", b.channel).put("rssi", b.rssi).put("link", b.linkMbps)
-            .put("gw", b.gwMs).put("loss", b.lossPct).put("down", b.downMbps).put("err", b.error)
+            .put("gw", b.gwMs).put("loss", b.lossPct).put("down", b.downMbps).put("err", b.error).put("up", b.upMbps).put("ping", b.pingMs)
     }).toString()
 
     fun bands(s: String): List<BandResult> = arr(s) { o ->
         fun i(k: String) = if (o.has(k) && !o.isNull(k)) o.optInt(k) else null
         fun d(k: String) = if (o.has(k) && !o.isNull(k)) o.optDouble(k) else null
-        BandResult(o.optString("band"), o.optString("ssid"), o.optString("bssid"), o.optInt("ch"), i("rssi"), i("link"), d("gw"), i("loss"), d("down"), o.s("err"))
+        BandResult(o.optString("band"), o.optString("ssid"), o.optString("bssid"), o.optInt("ch"), i("rssi"), i("link"), d("gw"), i("loss"), d("down"), o.s("err"), d("up"), d("ping"))
     }
 }
 
@@ -253,4 +253,12 @@ object MonitorStore {
             }
         } catch (_: Exception) { }
     }
+}
+
+@android.annotation.SuppressLint("MissingPermission")
+fun lastLocation(ctx: Context): Location? {
+    val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return null
+    return listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER)
+        .mapNotNull { try { lm.getLastKnownLocation(it) } catch (_: Exception) { null } }
+        .maxByOrNull { it.time }
 }

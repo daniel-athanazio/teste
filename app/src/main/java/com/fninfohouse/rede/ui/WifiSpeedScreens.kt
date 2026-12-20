@@ -212,13 +212,6 @@ fun SpeedScreen(onBack: () -> Unit) {
                     res = SpeedResult(p, j, d, u, l.transport, prov?.isp ?: "", prov?.server ?: "", prov?.city ?: "", pd, pu)
                         .also { r ->
                             Session.lastSpeed = r; History.addSpeed(ctx, r)
-                            com.fninfohouse.rede.coverage.lastLocation(ctx)?.let { loc ->
-                                val cell = com.fninfohouse.rede.coverage.CellReader.now(ctx)
-                                com.fninfohouse.rede.coverage.CoverageStore.add(ctx, com.fninfohouse.rede.coverage.Meas(
-                                    System.currentTimeMillis(), loc.latitude, loc.longitude, loc.accuracy, "speed",
-                                    if (l.transport == "Dados móveis") cell?.op ?: r.isp else r.isp,
-                                    if (l.transport == "Dados móveis") cell?.tech ?: "" else l.transport, 0, 0, d, u, p))
-                            }
                         }
                     history = History.speeds(ctx)
                     phase = "Concluído"; running = false

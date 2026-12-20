@@ -200,9 +200,9 @@ object ReportPdf {
             }
             if (Session.bandTest.isNotEmpty()) {
                 pw.text("Comparação por faixa (2.4 x 5 GHz)", 10f, true)
-                pw.table(listOf("Faixa", "Rede / canal", "Sinal", "Taxa", "Roteador", "Download"),
+                pw.table(listOf("Faixa", "Rede / canal", "Sinal", "Taxa", "Roteador", "Down / Up"),
                     Session.bandTest.map { b -> listOf(b.band, "${b.ssid} ch${b.channel}", b.rssi?.let { "$it dBm" } ?: "-", b.linkMbps?.let { "$it Mbps" } ?: "-",
-                        b.gwMs?.let { "${f0(it)} ms / ${b.lossPct}%" } ?: "-", b.downMbps?.let { "${f1(it)} Mbps" } ?: "-") },
+                        b.gwMs?.let { "${f0(it)} ms / ${b.lossPct}%" } ?: "-", (b.downMbps?.let { f1(it) } ?: "-") + " / " + (b.upMbps?.let { f1(it) } ?: "-") + " Mbps") },
                     listOf(0.12f, 0.30f, 0.13f, 0.13f, 0.17f, 0.15f))
             }
         }
