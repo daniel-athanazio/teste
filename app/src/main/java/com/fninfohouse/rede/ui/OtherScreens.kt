@@ -109,7 +109,7 @@ fun ChatScreen(onBack: () -> Unit) {
     Screen("Agente de Rede (IA)", onBack, actions = {
         IconButton(onClick = { msgs.clear() }) { Icon(Icons.Default.DeleteSweep, "Limpar") }
     }) {
-        Text("O agente recebe automaticamente os resultados dos testes (diagnóstico, Wi-Fi, velocidade, dispositivos, portas, caminhada).",
+        Text("O agente recebe automaticamente os resultados dos testes (diagnóstico, Wi-Fi, velocidade, dispositivos, portas, análise de cobertura).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             if (msgs.isEmpty()) item {
@@ -404,13 +404,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 OutlinedTextField(company, { company = it }, label = { Text("Nome da empresa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it }, label = { Text("Telefone / WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            SectionCard("Caminhada Wi-Fi") {
-                Text("Tamanho médio do seu passo. Para calibrar: ande 10 m contando os passos e divida 10 pelo número de passos.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(step, { step = it.replace(',', '.') }, label = { Text("Passo (metros)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+            SectionCard("Análise de Cobertura Wi-Fi") {
+                com.fninfohouse.rede.walk.CalibrateCard()
             }
             Button(onClick = {
-                Prefs.save(ctx, key, model, step.toFloatOrNull()?.coerceIn(0.3f, 1.2f) ?: 0.7f)
+                Prefs.save(ctx, key, model, Prefs.stepLen(ctx))
                 Prefs.put(ctx, "company", company); Prefs.put(ctx, "phone", phone); saved = true
             }, modifier = Modifier.fillMaxWidth()) { Text("Salvar") }
             if (saved) Text("Salvo.", color = Color(0xFF66BB6A))

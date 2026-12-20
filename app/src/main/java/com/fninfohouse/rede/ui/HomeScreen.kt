@@ -33,7 +33,7 @@ private val TOOLS = listOf(
     Tool("cams", "Câmeras / DVR", Icons.Default.Videocam, Color(0xFF29B6F6)),
     Tool("wifi", "Redes Wi-Fi", Icons.Default.Wifi, Color(0xFF66BB6A)),
     Tool("band", "Testar 2.4 x 5G", Icons.Default.CompareArrows, Color(0xFF9CCC65)),
-    Tool("walk", "Caminhada Wi-Fi", Icons.Default.CameraAlt, Color(0xFFFF7043)),
+    Tool("walk", "Análise de Cobertura Wi-Fi", Icons.Default.CameraAlt, Color(0xFFFF7043)),
     Tool("speed", "Velocidade", Icons.Default.Speed, Color(0xFFFFCA28)),
     Tool("coverage", "Mapa de cobertura", Icons.Default.Map, Color(0xFF42A5F5)),
     Tool("monitor", "Monitor de quedas", Icons.Default.MonitorHeart, Color(0xFFEC407A)),
@@ -70,6 +70,20 @@ fun HomeScreen(go: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("FN Rede", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { go("settings") }) { Icon(Icons.Default.Settings, "Configurações") }
+            }
+        }
+        item(span = { GridItemSpan(3) }) {
+            val site = com.fninfohouse.rede.net.Sites.active
+            Card(Modifier.fillMaxWidth().clickable { go("sites") }, colors = CardDefaults.cardColors(containerColor = Color(0xFF123B34))) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Place, null, tint = Color(0xFF26C6A6))
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(site?.name ?: "Nenhum local ativo", fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(site?.let { listOf(it.address, "análises salvas automaticamente").filter { t -> t.isNotBlank() }.joinToString(" • ") }
+                            ?: "Toque para criar o local do atendimento", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
+                    Text("Trocar", color = Color(0xFF26C6A6), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         item(span = { GridItemSpan(3) }) {

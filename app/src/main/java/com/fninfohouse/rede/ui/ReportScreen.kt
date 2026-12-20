@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import com.fninfohouse.rede.ai.Prefs
 import com.fninfohouse.rede.net.History
 import com.fninfohouse.rede.net.Session
+import com.fninfohouse.rede.net.Sites
 import com.fninfohouse.rede.report.ReportInfo
 import com.fninfohouse.rede.report.ReportPdf
 import kotlinx.coroutines.Dispatchers
@@ -43,8 +44,9 @@ fun openPdf(ctx: Context, f: File, share: Boolean) {
 fun ReportScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var client by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf("") }
+    val site = Sites.active
+    var client by remember { mutableStateOf(site?.name?.takeIf { !it.startsWith("Rede ") && !it.startsWith("Local ") } ?: "") }
+    var place by remember { mutableStateOf(site?.address ?: "") }
     var tech by remember { mutableStateOf(Prefs.tech(ctx)) }
     var notes by remember { mutableStateOf("") }
     var diag by remember { mutableStateOf(true) }
@@ -73,13 +75,15 @@ fun ReportScreen(onBack: () -> Unit) {
                 Check("Dispositivos da rede", devs, Session.lastDevices.isNotEmpty()) { devs = it }
                 Check("Verificação de portas", ports, Session.lastPorts != null) { ports = it }
                 Check("Monitor de quedas", mon, com.fninfohouse.rede.net.MonitorState.startedAt > 0) { mon = it }
-                Check("Mapa da caminhada + fotos", walk, Session.walkData?.points?.isNotEmpty() == true) { walk = it }
+                Check("Análise de Cobertura Wi-Fi (mapas + fotos)", walk, Session.walks.any { it.points.isNotEmpty() }) { walk = it }
                 Text("Itens em cinza ainda não foram medidos nesta sessão: rode o teste antes.", style = MaterialTheme.typography.bodySmall)
             }
             Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                 busy = true
                 Prefs.put(ctx, "tech", tech)
                 scope.launch {
+                    // guarda nome/endereço no local
+                    Sites.ensure().let { s -> if (client.isNotBlank()) s.name = client; if (place.isNotBlank()) s.address = place; Sites.save(s) }
                     last = withContext(Dispatchers.IO) {
                         try {
                             ReportPdf.build(ctx, ReportInfo(client, place, tech, notes, Prefs.company(ctx), Prefs.phone(ctx), diag, speed, wifi, devs, ports, walk, mon))
@@ -97,7 +101,7 @@ fun ReportScreen(onBack: () -> Unit) {
                 }
             }
             if (files.isNotEmpty()) {
-                Text("Relatórios salvos", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                Text("Relatórios deste local", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                 files.forEach { f ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(f.name.removePrefix("Relatorio_").removeSuffix(".pdf"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -111,7 +115,7 @@ fun ReportScreen(onBack: () -> Unit) {
     }
 }
 
-private fun listFiles(ctx: Context) = File(ctx.filesDir, "reports").listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+private fun listFiles(@Suppress("UNUSED_PARAMETER") ctx: Context) = Sites.active?.let { File(Sites.dir(it), "reports").listFiles()?.sortedByDescending { f -> f.lastModified() } } ?: emptyList()
 
 @Composable
 private fun Check(label: String, value: Boolean, available: Boolean, onChange: (Boolean) -> Unit) {

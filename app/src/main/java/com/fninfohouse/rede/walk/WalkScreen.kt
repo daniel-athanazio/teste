@@ -81,7 +81,8 @@ fun quality(rssi: Int, rtt: Long?, recentLoss: Float, link: Int, is5g: Boolean):
     return ((base * (1f - recentLoss * 0.8f)) * 100).toInt().coerceIn(0, 100)
 }
 
-class WalkData {
+class WalkData(val id: String = "w" + System.currentTimeMillis()) {
+    var dir: java.io.File? = null
     val points = mutableStateListOf<WalkPoint>()
     val snaps = mutableStateListOf<Snap>()
     var distance by mutableFloatStateOf(0f)
@@ -94,10 +95,13 @@ class WalkData {
 
 @Composable
 fun WalkScreen(onBack: () -> Unit, onReport: () -> Unit) {
-    val data = remember { WalkData() }
-    var finished by remember { mutableStateOf(false) }
-    if (!finished) WalkLive(data, onFinish = { Session.walkData = data; finished = true }, onBack = onBack)
-    else WalkSummary(data, onNew = { data.points.clear(); data.snaps.clear(); data.distance = 0f; finished = false }, onBack = onBack, onReport = onReport)
+    var stage by remember { mutableStateOf("home") }
+    var data by remember { mutableStateOf(WalkData()) }
+    when (stage) {
+        "home" -> WalkHome(onBack, onStart = { data = WalkData(); stage = "live" }, onOpen = { data = it; stage = "summary" })
+        "live" -> WalkLive(data, onFinish = { WalkStore.save(data); stage = "summary" }, onBack = { stage = if (data.points.size > 1) "summary" else "home" })
+        else -> WalkSummary(data, onNew = { data = WalkData(); stage = "live" }, onBack = { stage = "home" }, onReport = onReport)
+    }
 }
 
 @Composable
@@ -118,7 +122,7 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
     val imageCapture = remember {
         ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
     }
-    val dir = remember { File(ctx.filesDir, "walk/${System.currentTimeMillis()}").apply { mkdirs() } }
+    val dir = remember(data.id) { WalkStore.dirFor(data) }
     var lastSnapDist by remember { mutableFloatStateOf(-10f) }
     var bestSnap by remember { mutableIntStateOf(-1) }
     var worstSnap by remember { mutableIntStateOf(101) }
@@ -126,6 +130,7 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
     val lossWin = remember { ArrayDeque<Boolean>() }
     var cbRssi by remember { mutableIntStateOf(0) }
     var cbTime by remember { mutableLongStateOf(0L) }
+    var autosave by remember { mutableIntStateOf(0) }
 
     fun snap(label: String? = null) {
         val f = File(dir, "p${data.snaps.size}_${System.currentTimeMillis()}.jpg")
@@ -140,7 +145,7 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
     }
 
     val tracker = remember {
-        PdrTracker(ctx, { Prefs.stepLen(ctx) }) { x, y, _ ->
+        PdrTracker(ctx, { Prefs.kWeinberg(ctx) }) { x, y, _ ->
             val last = data.points.lastOrNull()
             if (last != null) data.distance += hypot(x - last.x, y - last.y)
             posX = x; posY = y
@@ -160,6 +165,7 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
         try { cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), cb) } catch (_: Exception) { }
         onDispose {
             tracker.stop(); tone?.release()
+            WalkStore.save(data) // nunca perde a análise, mesmo saindo sem finalizar
             try { cm.unregisterNetworkCallback(cb) } catch (_: Exception) { }
         }
     }
@@ -184,6 +190,7 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
         data.points += WalkPoint(0f, 0f, rssi, System.currentTimeMillis(), q, rtt, link)
         while (isActive) {
             delay(600)
+            if (++autosave % 15 == 0) WalkStore.save(data) // salva a cada ~9 s
             heading = tracker.heading
             val w = NetUtils.wifiNow(ctx)
             val polled = w?.rssi ?: -100
@@ -283,13 +290,12 @@ private fun WalkLive(data: WalkData, onFinish: () -> Unit, onBack: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("Cancelar", color = Color.LightGray) }
+                TextButton(onClick = onBack) { Text("Sair (salva)", color = Color.LightGray) }
                 IconButton(onClick = { sound = !sound }) {
                     Icon(if (sound) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, null, tint = Color.White)
                 }
                 Button(onClick = {
                     tracker.stop()
-                    Session.lastWalk = walkSummaryText(data)
                     onFinish()
                 }, Modifier.weight(1f)) { Icon(Icons.Default.Flag, null, Modifier.size(18.dp)); Text(" Finalizar") }
             }
@@ -423,7 +429,7 @@ private fun WalkSummary(data: WalkData, onNew: () -> Unit, onBack: () -> Unit, o
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-            Text("Mapa de cobertura", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Análise de Cobertura Wi-Fi", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = onReport) { Icon(Icons.Default.PictureAsPdf, "PDF") }
         }
         Text(walkSummaryText(data), style = MaterialTheme.typography.bodySmall)
@@ -460,7 +466,7 @@ private fun WalkSummary(data: WalkData, onNew: () -> Unit, onBack: () -> Unit, o
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onNew, modifier = Modifier.weight(1f)) { Text("Nova caminhada") }
+            OutlinedButton(onClick = onNew, modifier = Modifier.weight(1f)) { Text("Nova análise") }
             Button(onClick = onReport, modifier = Modifier.weight(1f)) { Text("Gerar PDF") }
         }
     }

@@ -83,6 +83,7 @@ class MonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private var wake: PowerManager.WakeLock? = null
+    private var saveTick = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -129,6 +130,7 @@ class MonitorService : Service() {
             val down = MonitorState.targets.count { it.up == false }
             notifyStatus(if (down == 0) "Todos online • ${MonitorState.targets.size} aparelho(s) • ${MonitorState.events.size} queda(s)"
                 else "$down FORA DO AR • ${MonitorState.events.size} queda(s) registradas")
+            if (++saveTick % 6 == 0) withContext(Dispatchers.Main) { MonitorStore.save() }
             delay(MonitorState.intervalSec * 1000L)
         }
     }
@@ -197,6 +199,7 @@ class MonitorService : Service() {
         // fecha quedas em aberto para o relatório
         MonitorState.targets.forEach { t -> t.downSince?.let { t.downTotalMs += System.currentTimeMillis() - it } }
         try { wake?.release() } catch (_: Exception) { }
+        MonitorStore.save()
         super.onDestroy()
     }
 

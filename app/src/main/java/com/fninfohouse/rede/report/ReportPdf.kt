@@ -259,9 +259,9 @@ object ReportPdf {
         }
 
         // ---- caminhada ----
-        val wd = Session.walkData
-        if (info.walk && wd != null && wd.points.isNotEmpty()) {
-            pw.h2("Mapa de cobertura Wi-Fi (caminhada)")
+        val walksToPrint = if (info.walk) Session.walks.filter { it.points.size > 1 } else emptyList()
+        for ((wi, wd) in walksToPrint.withIndex()) {
+            pw.h2("Análise de Cobertura Wi-Fi" + (if (walksToPrint.size > 1) " ${wi + 1}" else "") + " – " + SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(wd.startedAt)))
             pw.text(walkSummaryText(wd), 9.5f)
             val map = WalkRender.bitmap(wd, 900)
             pw.need(330f)
@@ -280,7 +280,7 @@ object ReportPdf {
         }
 
         pw.close()
-        val dir = File(ctx.filesDir, "reports").apply { mkdirs() }
+        val dir = File(Sites.activeDir(), "reports").apply { mkdirs() }
         val safe = info.client.ifBlank { "rede" }.replace(Regex("[^A-Za-z0-9À-ÿ ]"), "").trim().replace(' ', '_').take(30)
         val name = "Relatorio_${safe}_${SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(now)}.pdf"
         val file = File(dir, name)

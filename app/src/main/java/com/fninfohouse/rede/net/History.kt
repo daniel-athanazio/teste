@@ -16,7 +16,7 @@ object History {
     private const val KEY = "speed_history"
 
     fun speeds(ctx: Context): List<SpeedEntry> {
-        val raw = ctx.getSharedPreferences("fnrede", Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val raw = Sites.active?.let { Sites.read(it, "speeds") } ?: "[]"
         return try {
             val a = JSONArray(raw)
             (0 until a.length()).map { i ->
@@ -31,8 +31,8 @@ object History {
         val list = (listOf(SpeedEntry(System.currentTimeMillis(), r.via, ssid, r.downMbps, r.upMbps, r.pingMs, r.jitterMs, r.isp)) + speeds(ctx)).take(50)
         val a = JSONArray()
         list.forEach { e -> a.put(JSONObject().put("t", e.time).put("via", e.via).put("ssid", e.ssid).put("d", e.down).put("u", e.up).put("p", e.ping).put("j", e.jitter).put("isp", e.isp)) }
-        ctx.getSharedPreferences("fnrede", Context.MODE_PRIVATE).edit().putString(KEY, a.toString()).apply()
+        Sites.write("speeds", a.toString())
     }
 
-    fun clear(ctx: Context) = ctx.getSharedPreferences("fnrede", Context.MODE_PRIVATE).edit().remove(KEY).apply()
+    fun clear(ctx: Context) = Sites.write("speeds", "[]")
 }

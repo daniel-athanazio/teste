@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("open")?.let { Session.openRoute = it }
         if (Build.VERSION.SDK_INT >= 29) perms += Manifest.permission.ACTIVITY_RECOGNITION
         permLauncher.launch(perms.toTypedArray())
+        com.fninfohouse.rede.net.Sites.init(this)
         setContent { App() }
     }
 
@@ -83,7 +84,8 @@ fun App() {
             val open = Session.openRoute
             LaunchedEffect(open) { if (open != null) { Session.openRoute = null; nav.navigate(open) } }
             NavHost(nav, startDestination = "home") {
-                composable("home") { HomeScreen { nav.navigate(it) } }
+                composable("home") { SiteChangeWatcher(); HomeScreen { nav.navigate(it) } }
+                composable("sites") { SitesScreen(back) }
                 composable("scan") { ScannerScreen(back, onPorts = { ip -> nav.navigate("ports?ip=$ip") }, onBrowse = { url -> Session.pendingUrl = url; nav.navigate("browser") }) }
                 composable("ping") { PingScreen(back) }
                 composable("wifi") { WifiScreen(back) }

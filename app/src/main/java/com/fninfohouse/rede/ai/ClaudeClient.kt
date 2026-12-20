@@ -15,6 +15,9 @@ object Prefs {
     fun apiKey(ctx: Context) = sp(ctx).getString("api_key", "") ?: ""
     fun model(ctx: Context) = sp(ctx).getString("model", "claude-sonnet-5-5") ?: "claude-sonnet-5-5"
     fun stepLen(ctx: Context) = sp(ctx).getFloat("step_len", 0.7f)
+    /** constante da fórmula de Weinberg (tamanho do passo = K * amplitude^0.25) */
+    fun kWeinberg(ctx: Context) = sp(ctx).getFloat("k_w", stepLen(ctx) / 1.25f)
+    fun saveCalibration(ctx: Context, step: Float, k: Float) = sp(ctx).edit().putFloat("step_len", step).putFloat("k_w", k).apply()
     fun get(ctx: Context, k: String, def: String = "") = sp(ctx).getString(k, def) ?: def
     fun put(ctx: Context, k: String, v: String) = sp(ctx).edit().putString(k, v).apply()
     fun company(ctx: Context) = get(ctx, "company", "FN Info House")
@@ -31,7 +34,7 @@ que atende residências e comércios (redes, Wi-Fi, CFTV/DVR, impressoras, siste
 Responda em português do Brasil, de forma curta e prática: causa provável, passos numerados para testar e resolver,
 e quando chamar o provedor. Use os dados técnicos do contexto (sinal, canais, ping, dispositivos, portas) para basear
 o diagnóstico. Se faltar informação, diga qual teste do app rodar (Diagnóstico, Wi-Fi, Velocidade, Scanner, Portas,
-Caminhada). Para segurança, oriente apenas a proteger redes do próprio cliente."""
+Análise de Cobertura Wi-Fi). Para segurança, oriente apenas a proteger redes do próprio cliente."""
 
     suspend fun ask(ctx: Context, history: List<ChatMsg>, context: String): String = withContext(Dispatchers.IO) {
         val key = Prefs.apiKey(ctx)

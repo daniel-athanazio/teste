@@ -18,18 +18,49 @@ data class DiagReport(val findings: List<Finding>, val summary: String) {
     }
 }
 
-/** Guarda os últimos resultados para o agente de IA usar como contexto. */
+/** Resultados do local ativo. Cada alteração é salva automaticamente no local (atendimento). */
 object Session {
-    @Volatile var lastDiag: DiagReport? = null
-    @Volatile var lastDevices: List<Device> = emptyList()
-    @Volatile var lastSpeed: SpeedResult? = null
-    @Volatile var lastAps: List<Ap> = emptyList()
-    @Volatile var lastPorts: Pair<String, List<PortInfo>>? = null
-    @Volatile var lastWalk: String? = null
-    @Volatile var walkData: com.fninfohouse.rede.walk.WalkData? = null
+    private var loading = false
+    private fun persist(key: String, text: () -> String) { if (!loading) Sites.write(key, text()) }
+
+    var lastDiag: DiagReport? = null
+        set(v) { field = v; v?.let { persist("diag") { Ser.diag(it) } } }
+    var lastDevices: List<Device> = emptyList()
+        set(v) { field = v; persist("devices") { Ser.devices(v) } }
+    var lastSpeed: SpeedResult? = null
+        set(v) { field = v; v?.let { persist("speed") { Ser.speed(it) } } }
+    var lastAps: List<Ap> = emptyList()
+        set(v) { field = v; persist("aps") { Ser.aps(v) } }
+    var lastPorts: Pair<String, List<PortInfo>>? = null
+        set(v) { field = v; v?.let { persist("ports") { Ser.ports(it) } } }
+    var bandTest: List<BandResult> = emptyList()
+        set(v) { field = v; persist("bands") { Ser.bands(v) } }
+    /** Análises de cobertura Wi-Fi deste local (mais recente por último). */
+    var walks: List<com.fninfohouse.rede.walk.WalkData> = emptyList()
+    val walkData: com.fninfohouse.rede.walk.WalkData? get() = walks.lastOrNull { it.points.isNotEmpty() }
+    val lastWalk: String? get() = walkData?.let { com.fninfohouse.rede.walk.walkSummaryText(it) }
     @Volatile var pendingUrl: String? = null
     var openRoute by androidx.compose.runtime.mutableStateOf<String?>(null)
-    @Volatile var bandTest: List<BandResult> = emptyList()
+
+    fun clearMemory() {
+        loading = true
+        lastDiag = null; lastDevices = emptyList(); lastSpeed = null; lastAps = emptyList(); lastPorts = null; bandTest = emptyList(); walks = emptyList()
+        loading = false
+    }
+
+    fun loadFrom(s: Site) {
+        clearMemory()
+        loading = true
+        try {
+            Sites.read(s, "diag")?.let { lastDiag = Ser.diag(it) }
+            Sites.read(s, "devices")?.let { lastDevices = Ser.devices(it) }
+            Sites.read(s, "speed")?.let { lastSpeed = Ser.speed(it) }
+            Sites.read(s, "aps")?.let { lastAps = Ser.aps(it) }
+            Sites.read(s, "ports")?.let { lastPorts = Ser.ports(it) }
+            Sites.read(s, "bands")?.let { bandTest = Ser.bands(it) }
+            walks = com.fninfohouse.rede.walk.WalkStore.loadAll(Sites.dir(s))
+        } finally { loading = false }
+    }
 
     fun contextText(ctx: Context): String = buildString {
         val w = NetUtils.wifiNow(ctx)
@@ -49,7 +80,8 @@ object Session {
             lastAps.take(20).forEach { a -> appendLine("- ${a.ssid} ${a.band} ch${a.channel} ${a.rssi}dBm ${a.security}${if (a.connected) " (conectado)" else ""}") }
         }
         lastPorts?.let { (h, ps) -> appendLine("\nPortas abertas em $h: " + ps.joinToString { "${it.port}/${it.service}(${it.risk.label})" }) }
-        lastWalk?.let { appendLine("\nCaminhada de cobertura Wi-Fi: $it") }
+        Sites.active?.let { appendLine("Local do atendimento: ${it.name} ${it.address}") }
+        if (walks.isNotEmpty()) walks.filter { it.points.isNotEmpty() }.forEachIndexed { i, w -> appendLine("\nAnálise de Cobertura Wi-Fi ${i + 1}: ${com.fninfohouse.rede.walk.walkSummaryText(w)}") }
         MonitorState.summaryText().takeIf { it.isNotBlank() }?.let { appendLine("\n$it") }
         if (bandTest.isNotEmpty()) {
             appendLine("\nTeste por faixa:")
