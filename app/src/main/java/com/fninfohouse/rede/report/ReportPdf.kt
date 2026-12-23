@@ -144,7 +144,7 @@ object ReportPdf {
     private fun f0(d: Double?) = d?.let { "%.0f".format(it) } ?: "-"
     private fun f1(d: Double?) = d?.let { "%.1f".format(it) } ?: "-"
 
-    fun build(ctx: Context, info: ReportInfo): File {
+    fun build(ctx: Context, info: ReportInfo, auto: Boolean = false): File {
         val now = Date()
         val df = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
         val pw = PdfWriter("${info.company} • ${info.phone} • Relatório gerado pelo FN Rede em ${df.format(now)}")
@@ -245,6 +245,19 @@ object ReportPdf {
                 lp.second.map { listOf("${it.port}", it.service, it.risk.label, it.advice) }, listOf(0.1f, 0.2f, 0.13f, 0.57f))
         }
 
+        // ---- histórico do local ----
+        val runs = RunHistory.all()
+        if (runs.size > 1) {
+            pw.h2("Histórico de testes neste local (${runs.size})")
+            val df2 = SimpleDateFormat("dd/MM/yy HH:mm", Locale("pt", "BR"))
+            pw.table(listOf("Data", "Rede", "Sinal", "Download / Upload", "Ping", "Diagnóstico"),
+                runs.takeLast(25).reversed().map { o ->
+                    listOf(df2.format(Date(o.optLong("t"))), "${o.optString("ssid")} ${o.optString("band")}", "${o.optInt("rssi")} dBm",
+                        "${f1(o.optDouble("down"))} / ${f1(o.optDouble("up"))} Mbps", "${f0(o.optDouble("ping"))} ms",
+                        "${o.optInt("bad")} problema(s), ${o.optInt("warn")} alerta(s)")
+                }, listOf(0.15f, 0.22f, 0.11f, 0.2f, 0.1f, 0.22f))
+        }
+
         // ---- monitor de quedas ----
         if (info.monitor && MonitorState.startedAt > 0 && MonitorState.targets.isNotEmpty()) {
             val min = ((if (MonitorState.running) System.currentTimeMillis() else System.currentTimeMillis()) - MonitorState.startedAt) / 60000
@@ -282,11 +295,12 @@ object ReportPdf {
         pw.close()
         val dir = File(Sites.activeDir(), "reports").apply { mkdirs() }
         val safe = info.client.ifBlank { "rede" }.replace(Regex("[^A-Za-z0-9À-ÿ ]"), "").trim().replace(' ', '_').take(30)
-        val name = "Relatorio_${safe}_${SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(now)}.pdf"
+        val name = if (auto) "Relatorio_auto_${safe}_${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)}.pdf"
+            else "Relatorio_${safe}_${SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(now)}.pdf"
         val file = File(dir, name)
         file.outputStream().use { pw.doc.writeTo(it) }
         pw.doc.close()
-        copyToDownloads(ctx, file)
+        if (!auto) copyToDownloads(ctx, file)
         return file
     }
 

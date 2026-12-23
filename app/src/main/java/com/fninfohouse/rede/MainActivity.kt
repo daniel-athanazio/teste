@@ -81,10 +81,23 @@ fun App() {
         Surface(color = MaterialTheme.colorScheme.background) {
             val nav = rememberNavController()
             val back: () -> Unit = { nav.popBackStack() }
+            val actx = androidx.compose.ui.platform.LocalContext.current
+            // ao conectar numa rede: escolhe/cria o local pelo Wi-Fi + GPS e inicia os testes gerais
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(1200)
+                while (true) {
+                    try {
+                        val created = com.fninfohouse.rede.net.SiteAuto.check(actx)
+                        if (created) android.widget.Toast.makeText(actx, "Novo local: ${Session.let { com.fninfohouse.rede.net.Sites.active?.name }}", android.widget.Toast.LENGTH_LONG).show()
+                        com.fninfohouse.rede.net.AutoSuite.maybeStart(actx)
+                    } catch (_: Exception) { }
+                    kotlinx.coroutines.delay(10_000)
+                }
+            }
             val open = Session.openRoute
             LaunchedEffect(open) { if (open != null) { Session.openRoute = null; nav.navigate(open) } }
             NavHost(nav, startDestination = "home") {
-                composable("home") { SiteChangeWatcher(); HomeScreen { nav.navigate(it) } }
+                composable("home") { HomeScreen { nav.navigate(it) } }
                 composable("sites") { SitesScreen(back) }
                 composable("scan") { ScannerScreen(back, onPorts = { ip -> nav.navigate("ports?ip=$ip") }, onBrowse = { url -> Session.pendingUrl = url; nav.navigate("browser") }) }
                 composable("ping") { PingScreen(back) }

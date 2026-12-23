@@ -400,6 +400,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(model, { model = it }, label = { Text("Modelo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
+            SectionCard("Automático") {
+                var autoOn by remember { mutableStateOf(com.fninfohouse.rede.net.AutoSuite.enabled(ctx)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(autoOn, { autoOn = it; Prefs.put(ctx, "auto_tests", if (it) "1" else "0") })
+                    Text("  Ao abrir/conectar num Wi-Fi: identificar o local pelo GPS, rodar diagnóstico, Wi-Fi, dispositivos e velocidade e gerar o relatório", fontSize = 12.sp)
+                }
+            }
             SectionCard("Empresa (cabeçalho do PDF)") {
                 OutlinedTextField(company, { company = it }, label = { Text("Nome da empresa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it }, label = { Text("Telefone / WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
